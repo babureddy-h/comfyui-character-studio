@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 540" width="1180" height="540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#18181b" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-5%" y="-5%" width="115%" height="115%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- ComfyUI-style dark canvas -->
+  <rect width="1180" height="540" fill="#09090b"/>
+  <rect width="1180" height="540" fill="url(#grid)"/>
+
+  <!-- Node connection noodles -->
+  <!-- Face Builder face_config_json -> Body Builder face_config_json -->
+  <path d="M 358 214 C 410 214, 390 120, 424 120" fill="none" stroke="#818cf8" stroke-width="3" stroke-linecap="round"/>
+  <!-- Face Builder face_config_json -> Sheet Builder face_config_json -->
+  <path d="M 358 214 C 420 214, 680 420, 770 118" fill="none" stroke="#6366f1" stroke-width="2" stroke-dasharray="5 5" opacity="0.55"/>
+  <!-- Body Builder body_config_json -> Sheet Builder body_config_json -->
+  <path d="M 728 164 C 750 164, 745 140, 770 140" fill="none" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round"/>
+  <!-- Sheet Builder sheet_meta_json -> Gallery metadata_json -->
+  <path d="M 1094 184 C 1130 184, 745 338, 770 338" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="4 4" opacity="0.7"/>
+
+  <!-- ================= NODE 1: FACE BUILDER ================= -->
+  <g transform="translate(24, 36)" filter="url(#shadow)">
+    <rect width="334" height="466" rx="10" fill="#18181b" stroke="#3f3f46" stroke-width="1.5"/>
+    <path d="M 0 10 A 10 10 0 0 1 10 0 L 324 0 A 10 10 0 0 1 334 10 L 334 32 L 0 32 Z" fill="#27272a"/>
+    <circle cx="14" cy="16" r="5" fill="#6366f1"/>
+    <text x="27" y="20" fill="#f4f4f5" font-size="12" font-weight="700">Character Studio — Face Builder</text>
+
+    <!-- Inputs (left) -->
+    <g font-size="10.5" fill="#a1a1aa">
+      <circle cx="0" cy="54" r="4.5" fill="#64B5F6"/><text x="10" y="58">ref_image_1</text>
+      <circle cx="0" cy="74" r="4.5" fill="#64B5F6"/><text x="10" y="78">ref_image_2</text>
+      <circle cx="0" cy="94" r="4.5" fill="#64B5F6"/><text x="10" y="98">ref_image_3</text>
+      <circle cx="0" cy="114" r="4.5" fill="#64B5F6"/><text x="10" y="118">ref_image_4</text>
+      <circle cx="0" cy="134" r="4.5" fill="#64B5F6"/><text x="10" y="138">ref_image_5</text>
+      <circle cx="0" cy="154" r="4.5" fill="#64B5F6"/><text x="10" y="158">ref_image_6</text>
+    </g>
+
+    <!-- Outputs (right) -->
+    <g font-size="10.5" fill="#d4d4d8" text-anchor="end">
+      <text x="324" y="58">routing_prompt</text><circle cx="334" cy="54" r="4.5" fill="#81C784"/>
+      <text x="324" y="78">negative_prompt</text><circle cx="334" cy="74" r="4.5" fill="#81C784"/>
+      <text x="324" y="98">width</text><circle cx="334" cy="94" r="4.5" fill="#4DD0E1"/>
+      <text x="324" y="118">height</text><circle cx="334" cy="114" r="4.5" fill="#4DD0E1"/>
+      <text x="324" y="138">similarity_weight</text><circle cx="334" cy="134" r="4.5" fill="#FFB74D"/>
+      <text x="324" y="158">primary_face_ref</text><circle cx="334" cy="154" r="4.5" fill="#64B5F6"/>
+      <text x="324" y="182" fill="#c7d2fe" font-weight="600">face_config_json</text><circle cx="334" cy="178" r="4.5" fill="#818cf8"/>
+    </g>
+
+    <!-- Standard widgets -->
+    <g transform="translate(12, 198)" font-size="10.5">
+      <rect width="310" height="24" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="16" fill="#71717a">character_name</text>
+      <text x="302" y="16" fill="#f4f4f5" text-anchor="end" font-weight="600">aria_vance</text>
+
+      <rect y="30" width="310" height="24" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="46" fill="#71717a">aspect_ratio</text>
+      <text x="302" y="46" fill="#f4f4f5" text-anchor="end">3:4 Portrait (896x1152)</text>
+
+      <rect y="60" width="310" height="24" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="76" fill="#71717a">similarity</text>
+      <rect x="112" y="69" width="146" height="6" rx="3" fill="#27272a"/>
+      <rect x="112" y="69" width="124" height="6" rx="3" fill="#6366f1"/>
+      <text x="302" y="76" fill="#c7d2fe" text-anchor="end" font-weight="700">85%</text>
+    </g>
+
+    <!-- Interactive 6-slot Reference Tag Panel (exact replica of character_studio.js) -->
+    <g transform="translate(12, 294)">
+      <rect width="310" height="104" rx="8" fill="#18181b" stroke="#27272a"/>
+      <!-- Row 1 -->
+      <rect x="8" y="8" width="94" height="40" rx="6" fill="#312e81" stroke="#6366f1"/>
+      <text x="55" y="23" fill="#c7d2fe" font-size="9" font-weight="600" text-anchor="middle" opacity="0.8">REF 1</text>
+      <text x="55" y="38" fill="#f4f4f5" font-size="10.5" font-weight="700" text-anchor="middle">Face</text>
+
+      <rect x="108" y="8" width="94" height="40" rx="6" fill="#312e81" stroke="#6366f1"/>
+      <text x="155" y="23" fill="#c7d2fe" font-size="9" font-weight="600" text-anchor="middle" opacity="0.8">REF 2</text>
+      <text x="155" y="38" fill="#f4f4f5" font-size="10.5" font-weight="700" text-anchor="middle">Hairstyle</text>
+
+      <rect x="208" y="8" width="94" height="40" rx="6" fill="#312e81" stroke="#6366f1"/>
+      <text x="255" y="23" fill="#c7d2fe" font-size="9" font-weight="600" text-anchor="middle" opacity="0.8">REF 3</text>
+      <text x="255" y="38" fill="#f4f4f5" font-size="10.5" font-weight="700" text-anchor="middle">Skin tone</text>
+
+      <!-- Row 2 -->
+      <rect x="8" y="56" width="94" height="40" rx="6" fill="#312e81" stroke="#6366f1"/>
+      <text x="55" y="71" fill="#c7d2fe" font-size="9" font-weight="600" text-anchor="middle" opacity="0.8">REF 4</text>
+      <text x="55" y="86" fill="#f4f4f5" font-size="10.5" font-weight="700" text-anchor="middle">Eye color</text>
+
+      <rect x="108" y="56" width="94" height="40" rx="6" fill="#27272a" stroke="#3f3f46"/>
+      <text x="155" y="71" fill="#a1a1aa" font-size="9" font-weight="600" text-anchor="middle">REF 5</text>
+      <text x="155" y="86" fill="#e4e4e7" font-size="10.5" font-weight="700" text-anchor="middle">None</text>
+
+      <rect x="208" y="56" width="94" height="40" rx="6" fill="#27272a" stroke="#3f3f46"/>
+      <text x="255" y="71" fill="#a1a1aa" font-size="9" font-weight="600" text-anchor="middle">REF 6</text>
+      <text x="255" y="86" fill="#e4e4e7" font-size="10.5" font-weight="700" text-anchor="middle">None</text>
+    </g>
+
+    <!-- Extra details / targeted edit -->
+    <g transform="translate(12, 408)" font-size="9.5">
+      <rect width="310" height="46" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="15" fill="#71717a">targeted_edit</text>
+      <text x="8" y="32" fill="#d4d4d8">subtle freckles across nose, natural soft eyebrows</text>
+    </g>
+  </g>
+
+  <!-- ================= NODE 2: BODY BUILDER ================= -->
+  <g transform="translate(424, 36)" filter="url(#shadow)">
+    <rect width="304" height="466" rx="10" fill="#18181b" stroke="#3f3f46" stroke-width="1.5"/>
+    <path d="M 0 10 A 10 10 0 0 1 10 0 L 294 0 A 10 10 0 0 1 304 10 L 304 32 L 0 32 Z" fill="#27272a"/>
+    <circle cx="14" cy="16" r="5" fill="#a5b4fc"/>
+    <text x="27" y="20" fill="#f4f4f5" font-size="12" font-weight="700">Character Studio — Body Builder</text>
+
+    <!-- Inputs -->
+    <g font-size="10.5" fill="#a1a1aa">
+      <circle cx="0" cy="84" r="4.5" fill="#818cf8"/><text x="10" y="88" fill="#c7d2fe">face_config_json</text>
+      <circle cx="0" cy="106" r="4.5" fill="#64B5F6"/><text x="10" y="110">face_image</text>
+    </g>
+    <!-- Outputs -->
+    <g font-size="10.5" fill="#d4d4d8" text-anchor="end">
+      <text x="294" y="88">body_prompt</text><circle cx="304" cy="84" r="4.5" fill="#81C784"/>
+      <text x="294" y="108">combined_prompt</text><circle cx="304" cy="104" r="4.5" fill="#81C784"/>
+      <text x="294" y="132" fill="#c7d2fe" font-weight="600">body_config_json</text><circle cx="304" cy="128" r="4.5" fill="#a5b4fc"/>
+    </g>
+
+    <!-- Dropdowns -->
+    <g transform="translate(12, 148)" font-size="10.5">
+      <rect width="280" height="24" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="16" fill="#71717a">build_preset</text>
+      <text x="272" y="16" fill="#f4f4f5" text-anchor="end" font-weight="600">Fit Curvy</text>
+
+      <rect y="30" width="280" height="24" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="46" fill="#71717a">height</text>
+      <text x="272" y="46" fill="#f4f4f5" text-anchor="end">5'6" (168 cm)</text>
+    </g>
+
+    <!-- Interactive SVG Silhouette Panel (exact coords from character_studio.js) -->
+    <g transform="translate(12, 214)">
+      <rect width="280" height="196" rx="8" fill="#18181b" stroke="#27272a"/>
+      <g transform="translate(6, 4) scale(0.86)">
+        <circle cx="60" cy="20" r="12" fill="#3f3f46"/>
+        <rect x="30" y="38" width="60" height="18" rx="9" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+        <ellipse cx="60" cy="68" rx="24" ry="14" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+        <rect x="42" y="84" width="36" height="22" rx="8" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+        <ellipse cx="60" cy="118" rx="28" ry="15" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+        <rect x="38" y="130" width="44" height="18" rx="9" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+        <rect x="38" y="152" width="44" height="56" rx="12" fill="#4f46e5" fill-opacity="0.55" stroke="#a5b4fc" stroke-width="1.5"/>
+      </g>
+
+      <!-- Legend buttons -->
+      <g transform="translate(114, 16)" font-size="10">
+        <rect width="154" height="24" rx="5" fill="#27272a" stroke="#3f3f46"/><text x="8" y="16" fill="#d4d4d8">Shoulders</text><text x="146" y="16" fill="#c7d2fe" text-anchor="end" font-weight="700">balanced</text>
+        <rect y="28" width="154" height="24" rx="5" fill="#27272a" stroke="#3f3f46"/><text x="8" y="44" fill="#d4d4d8">Bust</text><text x="146" y="44" fill="#c7d2fe" text-anchor="end" font-weight="700">medium</text>
+        <rect y="56" width="154" height="24" rx="5" fill="#27272a" stroke="#3f3f46"/><text x="8" y="72" fill="#d4d4d8">Waist</text><text x="146" y="72" fill="#c7d2fe" text-anchor="end" font-weight="700">slim</text>
+        <rect y="84" width="154" height="24" rx="5" fill="#312e81" stroke="#6366f1"/><text x="8" y="100" fill="#e0e7ff">Hips</text><text x="146" y="100" fill="#f4f4f5" text-anchor="end" font-weight="700">curvy</text>
+        <rect y="112" width="154" height="24" rx="5" fill="#27272a" stroke="#3f3f46"/><text x="8" y="128" fill="#d4d4d8">Glutes</text><text x="146" y="128" fill="#c7d2fe" text-anchor="end" font-weight="700">sculpted</text>
+        <rect y="140" width="154" height="24" rx="5" fill="#27272a" stroke="#3f3f46"/><text x="8" y="156" fill="#d4d4d8">Legs</text><text x="146" y="156" fill="#c7d2fe" text-anchor="end" font-weight="700">toned</text>
+      </g>
+    </g>
+
+    <g transform="translate(12, 420)" font-size="9.5">
+      <rect width="280" height="34" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="21" fill="#71717a">targeted_edit: relaxed posture, natural collarbones</text>
+    </g>
+  </g>
+
+  <!-- ================= NODE 3: CHARACTER SHEET ================= -->
+  <g transform="translate(770, 36)" filter="url(#shadow)">
+    <rect width="386" height="218" rx="10" fill="#18181b" stroke="#3f3f46" stroke-width="1.5"/>
+    <path d="M 0 10 A 10 10 0 0 1 10 0 L 376 0 A 10 10 0 0 1 386 10 L 386 32 L 0 32 Z" fill="#27272a"/>
+    <circle cx="14" cy="16" r="5" fill="#34d399"/>
+    <text x="27" y="20" fill="#f4f4f5" font-size="12" font-weight="700">Character Studio — Character Sheet</text>
+
+    <g font-size="10.5" fill="#a1a1aa">
+      <circle cx="0" cy="82" r="4.5" fill="#818cf8"/><text x="10" y="86" fill="#c7d2fe">face_config_json</text>
+      <circle cx="0" cy="104" r="4.5" fill="#a5b4fc"/><text x="10" y="108" fill="#c7d2fe">body_config_json</text>
+    </g>
+    <g font-size="10.5" fill="#d4d4d8" text-anchor="end">
+      <text x="376" y="86">sheet_prompt</text><circle cx="386" cy="82" r="4.5" fill="#81C784"/>
+      <text x="376" y="106">recommended_width</text><circle cx="386" cy="102" r="4.5" fill="#4DD0E1"/>
+      <text x="376" y="126">recommended_height</text><circle cx="386" cy="122" r="4.5" fill="#4DD0E1"/>
+      <text x="376" y="148" fill="#6ee7b7" font-weight="600">sheet_meta_json</text><circle cx="386" cy="144" r="4.5" fill="#34d399"/>
+    </g>
+
+    <g transform="translate(12, 162)" font-size="10">
+      <rect width="362" height="22" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="15" fill="#71717a">sheet_type</text>
+      <text x="354" y="15" fill="#f4f4f5" text-anchor="end" font-weight="600">8-Angle Turnaround (0° to 315°)</text>
+      <rect y="27" width="362" height="22" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="42" fill="#71717a">background</text>
+      <text x="354" y="42" fill="#d4d4d8" text-anchor="end">clean seamless light grey studio backdrop</text>
+    </g>
+  </g>
+
+  <!-- ================= NODE 4: GALLERY ================= -->
+  <g transform="translate(770, 282)" filter="url(#shadow)">
+    <rect width="386" height="220" rx="10" fill="#18181b" stroke="#3f3f46" stroke-width="1.5"/>
+    <path d="M 0 10 A 10 10 0 0 1 10 0 L 376 0 A 10 10 0 0 1 386 10 L 386 32 L 0 32 Z" fill="#27272a"/>
+    <circle cx="14" cy="16" r="5" fill="#fbbf24"/>
+    <text x="27" y="20" fill="#f4f4f5" font-size="12" font-weight="700">Character Studio — Gallery</text>
+
+    <g font-size="10.5" fill="#a1a1aa">
+      <circle cx="0" cy="56" r="4.5" fill="#64B5F6"/><text x="10" y="60">images</text>
+      <circle cx="0" cy="76" r="4.5" fill="#34d399"/><text x="10" y="80" fill="#6ee7b7">metadata_json</text>
+    </g>
+    <g font-size="10.5" fill="#d4d4d8" text-anchor="end">
+      <text x="376" y="60">saved_paths_json</text><circle cx="386" cy="56" r="4.5" fill="#81C784"/>
+    </g>
+
+    <g transform="translate(12, 94)" font-size="10">
+      <rect width="176" height="22" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="8" y="15" fill="#71717a">folder:</text>
+      <text x="168" y="15" fill="#f4f4f5" text-anchor="end">character_studio</text>
+
+      <rect x="186" width="176" height="22" rx="5" fill="#09090b" stroke="#3f3f46"/>
+      <text x="194" y="15" fill="#71717a">prefix:</text>
+      <text x="354" y="15" fill="#f4f4f5" text-anchor="end">aria_vance</text>
+    </g>
+
+    <!-- Thumbnail history strip -->
+    <g transform="translate(12, 126)">
+      <rect width="362" height="80" rx="8" fill="#09090b" stroke="#27272a"/>
+      <rect x="10" y="10" width="60" height="60" rx="4" fill="#312e81" stroke="#6366f1"/>
+      <text x="40" y="44" fill="#c7d2fe" font-size="9" text-anchor="middle">Face #1</text>
+      <rect x="78" y="10" width="60" height="60" rx="4" fill="#27272a" stroke="#3f3f46"/>
+      <text x="108" y="44" fill="#a1a1aa" font-size="9" text-anchor="middle">Face #2</text>
+      <rect x="146" y="10" width="60" height="60" rx="4" fill="#27272a" stroke="#3f3f46"/>
+      <text x="176" y="44" fill="#a1a1aa" font-size="9" text-anchor="middle">Body #1</text>
+      <rect x="214" y="10" width="60" height="60" rx="4" fill="#27272a" stroke="#3f3f46"/>
+      <text x="244" y="44" fill="#a1a1aa" font-size="9" text-anchor="middle">8-Angle</text>
+      <rect x="282" y="10" width="60" height="60" rx="4" fill="#27272a" stroke="#3f3f46"/>
+      <text x="312" y="44" fill="#a1a1aa" font-size="9" text-anchor="middle">3x3 Expr</text>
+    </g>
+  </g>
+</svg>
