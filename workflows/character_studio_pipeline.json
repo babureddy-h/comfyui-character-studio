@@ -33,6 +33,7 @@
       "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
       "widgets_values": [
         "my_character",
+        "CREATE",
         "Z-Image Turbo (Local)",
         "3:4 Portrait (896x1152)",
         85,

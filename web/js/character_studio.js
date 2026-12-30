@@ -41,7 +41,7 @@ const MODEL_PRESETS = {
     sampler: "euler",
     scheduler: "simple",
     latentChannels: "64 (Qwen-Image 2.1)",
-    latentMode: "qwen_image21 (Edit / Multi-Ref)",
+    latentMode: "qwen_image21 (Vision Blend - New Face)",
   },
   "Z-Image Turbo (Local)": {
     unet: "z_image_turbo_bf16.safetensors",
@@ -701,6 +701,7 @@ app.registerExtension({
 
         hideRawWidgets(this, [
           "character_name",
+          "mode",
           "model_preset",
           "aspect_ratio",
           "similarity",
@@ -718,7 +719,7 @@ app.registerExtension({
         ]);
 
         const previews = {};
-        let mode = "CREATE";
+        let mode = findWidget(this, "mode")?.value || "CREATE";
         let openTagMenuSlot = null;
 
         const root = document.createElement("div");
@@ -776,8 +777,27 @@ app.registerExtension({
           if (mw) mw.value = modelSelect.value;
           applyModelPresetToGraph(modelSelect.value);
         };
-        createBtn.onclick = () => { mode = "CREATE"; render(); };
-        editBtn.onclick = () => { mode = "EDIT"; render(); };
+        const setMode = (nextMode) => {
+          mode = nextMode;
+          const mwNode = findWidget(this, "mode");
+          if (mwNode) mwNode.value = nextMode;
+          const curPreset = findWidget(this, "model_preset")?.value;
+          if (curPreset === "Qwen-Image 2.1 (Local)" && app.graph?._nodes) {
+            for (const n of app.graph._nodes) {
+              if (n.type === "CharacterStudioConditioning") {
+                setWidgetValue(
+                  n,
+                  "latent_mode",
+                  nextMode === "EDIT" ? "qwen_image21 (Edit / Pixel-Locked)" : "qwen_image21 (Vision Blend - New Face)",
+                  { matchOptions: true }
+                );
+              }
+            }
+          }
+          render();
+        };
+        createBtn.onclick = () => setMode("CREATE");
+        editBtn.onclick = () => setMode("EDIT");
 
         topbar.append(nameCol, createBtn, editBtn, modelSelect);
 

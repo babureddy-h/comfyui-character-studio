@@ -31,12 +31,13 @@ class CharacterStudioConditioning:
                 ),
                 "latent_mode": (
                     [
-                        "qwen_image21 (Edit / Multi-Ref)",
+                        "qwen_image21 (Vision Blend - New Face)",
+                        "qwen_image21 (Edit / Pixel-Locked)",
                         "reference_latents (Edit Models)",
                         "empty_latent",
                         "encode_ref_image",
                     ],
-                    {"default": "qwen_image21 (Edit / Multi-Ref)"},
+                    {"default": "qwen_image21 (Vision Blend - New Face)"},
                 ),
             },
             "optional": {
@@ -74,7 +75,7 @@ class CharacterStudioConditioning:
         height=1024,
         batch_size=1,
         latent_channels="64 (Qwen-Image 2.1)",
-        latent_mode="qwen_image21 (Edit / Multi-Ref)",
+        latent_mode="qwen_image21 (Vision Blend - New Face)",
         vae=None,
         ref_image=None,
         ref_batch=None,
@@ -82,8 +83,10 @@ class CharacterStudioConditioning:
     ):
         has_refs = (ref_count > 0 or ref_image is not None) and (ref_batch is not None or ref_image is not None)
         src = ref_batch if (ref_batch is not None and ref_count > 0) else (ref_image if ref_image is not None else None)
+        is_qwen21_vision = latent_mode == "qwen_image21 (Vision Blend - New Face)"
+        is_qwen21_edit = latent_mode in ("qwen_image21 (Edit / Pixel-Locked)", "qwen_image21 (Edit / Multi-Ref)")
 
-        if latent_mode == "qwen_image21 (Edit / Multi-Ref)" and src is not None and src.shape[0] > 0:
+        if (is_qwen21_vision or is_qwen21_edit) and src is not None and src.shape[0] > 0:
             import comfy.utils
             import node_helpers
 
@@ -101,10 +104,10 @@ class CharacterStudioConditioning:
                 if s.shape[-1] > 3:
                     rgb = rgb * s[:, :, :, 3:] + (1.0 - s[:, :, :, 3:])
                 images_vl.append(rgb)
-                if vae is not None:
+                if is_qwen21_edit and vae is not None:
                     ref_latents.append(vae.encode(s))
 
-            keep_vision = len(ref_latents) == 0
+            keep_vision = is_qwen21_vision or len(ref_latents) == 0
             pos = self._encode_text(clip, positive_prompt, images_vl=images_vl, keep_vision=keep_vision)
             neg = self._encode_text(clip, negative_prompt, images_vl=images_vl, keep_vision=keep_vision)
             if ref_latents:

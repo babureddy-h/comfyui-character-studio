@@ -33,6 +33,7 @@
       "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
       "widgets_values": [
         "my_character",
+        "CREATE",
         "Qwen-Image 2.1 (Local)",
         "1:1 Square (1024x1024)",
         70,
@@ -141,7 +142,7 @@
         { "name": "latent", "type": "LATENT", "links": [13], "slot_index": 2 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioConditioning" },
-      "widgets_values": [1024, 1024, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Edit / Multi-Ref)"]
+      "widgets_values": [1024, 1024, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Vision Blend - New Face)"]
     },
     {
       "id": 7,

@@ -58,6 +58,7 @@ class CharacterStudioFaceBuilder:
         return {
             "required": {
                 "character_name": ("STRING", {"default": "my_character"}),
+                "mode": (["CREATE", "EDIT"], {"default": "CREATE"}),
                 "model_preset": (MODEL_PRESETS, {"default": "Qwen-Image 2.1 (Local)"}),
                 "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "1:1 Square (1024x1024)"}),
                 "similarity": ("INT", {"default": 85, "min": 10, "max": 100, "step": 5}),
@@ -128,6 +129,7 @@ class CharacterStudioFaceBuilder:
     def build_face(
         self,
         character_name,
+        mode,
         model_preset,
         aspect_ratio,
         similarity,
@@ -252,19 +254,29 @@ class CharacterStudioFaceBuilder:
         else:
             sim_phrase = "create a fresh face loosely inspired by the references"
 
-        parts = [
-            f"Unretouched candid 85mm f/2.0 portrait photograph of {character_name or 'a person'}",
-        ]
-        if directives:
-            parts.append(f"{sim_phrase}: " + "; ".join(directives))
-        if extra_details.strip():
-            parts.append(extra_details.strip())
-        if targeted_edit.strip():
-            parts.append(f"targeted adjustments: {targeted_edit.strip()}")
-        parts.append(
-            "real human skin pores, micro-texture, natural skin tone variation, subtle vellus hair, "
-            "authentic natural daylight, crisp eye catchlights, raw photo realism, no beauty filter"
-        )
+        if mode == "EDIT":
+            parts = [f"Edit {('<image1>' if model_preset == 'Qwen-Image 2.1 (Local)' else 'Image 1')}:"]
+            if targeted_edit.strip():
+                parts.append(targeted_edit.strip())
+            if extra_details.strip():
+                parts.append(extra_details.strip())
+            parts.append("keep everything else identical, unretouched 85mm portrait, real human skin pores")
+        else:
+            parts = [
+                f"Generate a brand-new front-facing studio headshot portrait of a new person ({character_name or 'subject'}) "
+                f"against a clean neutral soft-daylight studio backdrop, new pose and new framing (do not copy any reference background or pose)",
+            ]
+            if directives:
+                parts.append(f"{sim_phrase} by combining: " + "; ".join(directives))
+            if extra_details.strip():
+                parts.append(extra_details.strip())
+            if targeted_edit.strip():
+                parts.append(f"additional details: {targeted_edit.strip()}")
+            parts.append(
+                "blend all selected features seamlessly into one cohesive realistic face, "
+                "real human skin pores, micro-texture, natural skin tone variation, subtle vellus hair, "
+                "authentic natural daylight, crisp eye catchlights, raw photo realism, no beauty filter"
+            )
 
         routing_prompt = ", ".join(parts)
         negative_prompt = (
