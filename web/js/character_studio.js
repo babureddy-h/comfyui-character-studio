@@ -1025,6 +1025,7 @@ app.registerExtension({
       nodeType.prototype.onNodeCreated = function () {
         const res = onNodeCreated?.apply(this, arguments);
         const takes = [];
+        let zoomedTake = null;
 
         const root = document.createElement("div");
         root.className = "cs-root";
@@ -1040,8 +1041,73 @@ app.registerExtension({
 
         const stage = document.createElement("div");
         stage.style.cssText =
-          "min-height:200px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;color:#6b7280;font-size:10px;letter-spacing:0.06em;";
+          "position:relative;min-height:240px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;color:#6b7280;font-size:10px;letter-spacing:0.06em;";
         stage.textContent = "RUN TO SEE YOUR RESULTS";
+
+        const downloadFile = (url, filename) => {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+
+        const renderStage = () => {
+          if (!takes.length) {
+            stage.textContent = "RUN TO SEE YOUR RESULTS";
+            badge.textContent = "NO TAKES YET";
+            return;
+          }
+          badge.textContent = `${takes.length} TAKE${takes.length > 1 ? "S" : ""}`;
+          stage.innerHTML = "";
+
+          if (zoomedTake) {
+            const wrap = document.createElement("div");
+            wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;width:100%;align-items:center;";
+            const bigImg = document.createElement("img");
+            bigImg.src = zoomedTake.url;
+            bigImg.style.cssText = "width:100%;max-height:360px;object-fit:contain;border-radius:6px;cursor:zoom-out;border:1px solid #2e3240;";
+            bigImg.title = "Click to return to grid";
+            bigImg.onclick = () => { zoomedTake = null; renderStage(); };
+
+            const zBtns = document.createElement("div");
+            zBtns.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;";
+            const backBtn = document.createElement("button");
+            backBtn.type = "button";
+            backBtn.className = "cs-btn-dark";
+            backBtn.textContent = "← ALL TAKES";
+            backBtn.onclick = () => { zoomedTake = null; renderStage(); };
+            const dlOne = document.createElement("button");
+            dlOne.type = "button";
+            dlOne.className = "cs-btn-dark";
+            dlOne.textContent = "DOWNLOAD";
+            dlOne.onclick = () => downloadFile(zoomedTake.url, zoomedTake.filename);
+            zBtns.append(backBtn, dlOne);
+            wrap.append(bigImg, zBtns);
+            stage.appendChild(wrap);
+            return;
+          }
+
+          takes.forEach((t) => {
+            const card = document.createElement("div");
+            card.style.cssText = "position:relative;cursor:zoom-in;";
+            const img = document.createElement("img");
+            img.src = t.url;
+            img.style.cssText = "width:136px;height:136px;object-fit:cover;border-radius:6px;border:1px solid #2e3240;display:block;";
+            img.title = "Click to zoom";
+            img.onclick = () => { zoomedTake = t; renderStage(); };
+            const dlBtn = document.createElement("button");
+            dlBtn.type = "button";
+            dlBtn.textContent = "↓";
+            dlBtn.title = `Download ${t.filename}`;
+            dlBtn.style.cssText =
+              "position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:4px;border:1px solid rgba(255,255,255,0.25);background:rgba(9,9,11,0.82);color:#fff;cursor:pointer;font-size:11px;line-height:1;padding:0;";
+            dlBtn.onclick = (e) => { e.stopPropagation(); downloadFile(t.url, t.filename); };
+            card.append(img, dlBtn);
+            stage.appendChild(card);
+          });
+        };
 
         const foot = document.createElement("div");
         foot.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;";
@@ -1056,44 +1122,26 @@ app.registerExtension({
         dlAllBtn.className = "cs-btn-dark";
         dlAllBtn.style.padding = "9px";
         dlAllBtn.textContent = "DOWNLOAD ALL";
-        dlAllBtn.onclick = () => {
-          takes.forEach((t) => {
-            const a = document.createElement("a");
-            a.href = t.url;
-            a.download = t.filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-          });
-        };
+        dlAllBtn.onclick = () => takes.forEach((t) => downloadFile(t.url, t.filename));
         foot.append(regenBtn, dlAllBtn);
         root.append(head, stage, foot);
 
         this._csUpdateResults = (imgs) => {
           if (!imgs.length) return;
-          if (!takes.length) stage.innerHTML = "";
           imgs.forEach((info) => {
             const url = api.apiURL(
               `/view?filename=${encodeURIComponent(info.filename)}&subfolder=${encodeURIComponent(
                 info.subfolder || ""
               )}&type=${encodeURIComponent(info.type || "output")}`
             );
-            takes.push({ url, filename: info.filename });
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = info.filename;
-            a.title = `Download ${info.filename}`;
-            const img = document.createElement("img");
-            img.src = url;
-            img.style.cssText = "width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid #2e3240;";
-            a.appendChild(img);
-            stage.prepend(a);
+            takes.unshift({ url, filename: info.filename });
           });
-          badge.textContent = `${takes.length} TAKE${takes.length > 1 ? "S" : ""}`;
+          zoomedTake = null;
+          renderStage();
         };
 
         this.addDOMWidget("results_panel", "div", root, { serialize: false });
-        this.size = [Math.max(this.size[0], 340), Math.max(this.size[1], 360)];
+        this.size = [Math.max(this.size[0], 340), Math.max(this.size[1], 400)];
         return res;
       };
 
