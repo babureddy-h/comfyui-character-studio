@@ -66,10 +66,10 @@ Restart ComfyUI. All six nodes appear under **Add Node → Character Studio**.
 ## How to Use
 
 ### Step 1 — Face Builder (`01 REFERENCES` → `05 GENERATIONS`)
-1. Enter your character's name at the top (saved as `<name>_1.png`, etc.) and choose **`✦ CREATE`** or **`EDIT`**.
+1. Enter your character's name at the top (saved as `<name>_1.png`, etc.), choose **`✦ CREATE`** or **`EDIT`**, and select your model preset in the top bar (e.g. **`Qwen-Image 2.1 (Local)`**).
 2. Drop or upload up to **6 reference photos** directly inside cards **`01`–`06`** (no separate `LoadImage` nodes needed).
-3. Click **`+ ADD TAG`** on any filled card to attach **one or multiple facial attributes** (`Hairstyle`, `Hair color`, `Eye shape`, `Lip size`, `Skin texture`, `Custom...`, etc.). Cards with no tags blend in naturally for everything other tags don't cover.
-4. Add prompt additions or exclusions in **`02 NOTES`** (e.g., *matte skin, soft freckles, no shine*).
+3. Click **`+ ADD TAG`** on any filled card to toggle **one or multiple facial attributes** in one shot (`Hairstyle`, `Hair color`, `Eye shape`, `Lip size`, `Skin texture`, `Custom...`, etc.), then click **`DONE`**. Cards with no tags blend in naturally for everything other tags don't cover.
+4. Add prompt additions or exclusions in **`02 NOTES`** (e.g., *young Indian woman, matte skin, soft freckles, no shine*).
 5. Pick your ratio in **`03 FRAME`** (`1:1`, `4:5`, `3:4`, `2:3`), dial **`04 SIMILARITY`** (`NEW PERSON` ↔ `NEAR TWIN`), pick **`05 GENERATIONS`** (`1–4`), and click **`▶ RUN`**.
 
 ### Step 2 — `01 RESULTS` (Gallery)
@@ -82,17 +82,37 @@ Restart ComfyUI. All six nodes appear under **Add Node → Character Studio**.
 
 ---
 
-## Recommended Open-Source Backends (Local / Runpod)
+## Models & Recommended Settings
 
-Character Studio handles the **UI, standalone multi-reference uploads, multi-tag routing, tensor batching, body mannequin, sheet orchestration, and gallery**. Connect `ref_batch` and `routing_prompt` to whichever open-source backend fits your VRAM:
+### Default Local Stack — `Qwen-Image 2.1 (Local)` (Fits in 36 GB Mac / 16 GB+ VRAM)
+- **Diffusion Model (`models/diffusion_models/`):** `qwen-image-2.1-turbo-Q8_0.gguf` (`7.1 GB`, via `UnetLoaderGGUF` + [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)) or native `qwen_image_2.1_turbo_int8_convrot.safetensors` (`6.8 GB`)
+- **Vision / Text Encoder (`models/text_encoders/`):** `qwen3vl_8b_int8_convrot.safetensors` (`8.7 GB`, `CLIPLoader` `type: qwen_image`)
+- **VAE (`models/vae/`):** `qwen_image_2.1_vae_bf16.safetensors` (`644 MB`)
 
-- **Multi-reference visual editing (for pixel-level hairstyle & feature transfer):**
-  - `FLUX.1 Kontext` (dev)
-  - `Qwen-Image-Edit`
-- **Identity locking / face consistency:**
-  - `PuLID-Flux`
-  - `IP-Adapter FaceID Plus`
-  - **Custom Character LoRA** (best for long-term consistency across outfits, scenes, and video)
+### Recommended Parameters
+
+| Setting | `✦ CREATE` (Blend New Face) | `EDIT` (Targeted Feature Swap) |
+| :--- | :--- | :--- |
+| **Model Preset** | `Qwen-Image 2.1 (Local)` | `Qwen-Image 2.1 (Local)` |
+| **Conditioning `latent_mode`** | `qwen_image21 (Vision Blend - New Face)` | `qwen_image21 (Edit / Pixel-Locked)` |
+| **Conditioning `latent_channels`** | `64 (Qwen-Image 2.1)` | `64 (Qwen-Image 2.1)` |
+| **04 SIMILARITY** | `70%–85%` | `85%–95%` |
+| **KSampler (`Turbo Q8_0`)** | `8–12` steps, `CFG 1.0–1.8`, `euler`, `simple` | `8–12` steps, `CFG 1.0–1.8`, `euler`, `simple` |
+| **KSampler (`Base Qwen 2.1`)** | `20–25` steps, `CFG 3.5–4.0`, `euler`, `simple` | `20–25` steps, `CFG 3.5–4.0`, `euler`, `simple` |
+
+*Other built-in presets in the Face Builder top bar:* `Z-Image Turbo (Local)`, `Krea 2 Raw (Local)`, `MiniMax H3` (`<Picture 1>` tokens), `FLUX.1 Kontext`, and `Qwen-Image-Edit`. Switching the dropdown auto-updates your workflow's loaders, sampler settings, and conditioning mode.
+
+---
+
+## Fine-Tuning & Optimization Tips
+
+1. **Keep tags focused (1–2 per card):** Putting 6–9 tags on one photo dilutes vision attention. Assign **1–2 crisp, non-overlapping traits per photo** (e.g., `01` → `Face`, `Skin tone`; `02` → `Eye color`, `Eye shape`; `03` → `Lips`, `Lip size`; `04` → `Hairstyle`).
+2. **Reinforce critical traits in `02 NOTES`:** Vision tokens + explicit text lock color and proportions much tighter (e.g., *"warm hazel almond-shaped eyes, full plush lips, natural skin pores"*).
+3. **Use clean, neutral-daylight references:** Warm indoor lighting or tinted filters on a reference photo will shift the eye color or skin tone the vision encoder reads.
+4. **Two-pass `✦ CREATE` → `EDIT` for surgical precision:**
+   - **Pass 1 (`✦ CREATE`):** Generate until face shape, skin texture, and overall look are 85–90% right.
+   - **Pass 2 (`EDIT`):** Click **`EDIT`**, put your Pass 1 output in **`01`**, put the exact eye or lip reference in **`02`**, and describe the swap in **`02 NOTES`** (e.g., *"change only the eyes to match the exact eye color and shape from `<image2>`, keep everything else identical"*).
+5. **Dial CFG / Steps for stricter adherence:** On Turbo `Q8_0`, bumping `KSampler` from `8` steps / `CFG 1.0` to **`10–12` steps / `CFG 1.5–1.8`** sharpens prompt & negative-prompt adherence. For maximum multi-reference strictness, use the non-turbo base `qwen_image_2.1_int8_convrot` at **`20–25` steps, `CFG 3.5–4.0`**.
 
 ---
 
