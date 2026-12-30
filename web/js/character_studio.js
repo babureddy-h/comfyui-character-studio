@@ -384,9 +384,41 @@ app.registerExtension({
         simInput.step = "5";
         sliderRow.append(sliderLabel, simInput);
 
+        const controlsRow = document.createElement("div");
+        controlsRow.style.cssText = "display:flex;gap:8px;align-items:stretch;";
+
+        const arBox = document.createElement("div");
+        arBox.className = "cs-slider-row";
+        arBox.style.flex = "1.4";
+        const arLabel = document.createElement("div");
+        arLabel.style.cssText = "font-size:10px;color:#a1a1aa;";
+        arLabel.textContent = "Aspect Ratio";
+        const arPills = document.createElement("div");
+        arPills.style.cssText = "display:flex;gap:3px;flex-wrap:wrap;";
+        arBox.append(arLabel, arPills);
+
+        const genBox = document.createElement("div");
+        genBox.className = "cs-slider-row";
+        genBox.style.flex = "1";
+        const genLabel = document.createElement("div");
+        genLabel.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:#a1a1aa;";
+        const genSelect = document.createElement("div");
+        genSelect.style.cssText = "display:flex;gap:3px;align-items:center;";
+        genBox.append(genLabel, genSelect);
+
+        controlsRow.append(arBox, genBox);
+
+        const ASPECT_KEYS = [
+          { short: "3:4", value: "3:4 Portrait (896x1152)" },
+          { short: "1:1", value: "1:1 Square (1024x1024)" },
+          { short: "4:5", value: "4:5 Social (896x1120)" },
+          { short: "9:16", value: "9:16 Vertical (768x1344)" },
+          { short: "16:9", value: "16:9 Landscape (1344x768)" },
+        ];
+
         const hint = document.createElement("div");
         hint.style.cssText = "font-size:9.5px;color:#71717a;text-align:center;";
-        hint.textContent = "Click any slot to preview • Click badge to switch attribute tag";
+        hint.textContent = "Click slot to upload/replace • Dropdown to tag trait • Custom supports free text";
 
         const readCustomTags = () => {
           const cw = findWidget(this, "ref_custom_tags_json");
@@ -457,6 +489,44 @@ app.registerExtension({
           const simVal = simW ? simW.value : 85;
           simBadge.textContent = `${simVal}% Match`;
           sliderInputSync(simVal);
+
+          const arW = findWidget(this, "aspect_ratio");
+          const arVal = arW ? arW.value : ASPECT_KEYS[0].value;
+          arPills.innerHTML = "";
+          ASPECT_KEYS.forEach(({ short, value }) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-view-tab${arVal === value ? " active" : ""}`;
+            b.style.padding = "3px 4px";
+            b.style.fontSize = "9px";
+            b.textContent = short;
+            b.onclick = () => {
+              if (arW) arW.value = value;
+              renderFaceUI();
+              app.graph.setDirtyCanvas(true, true);
+            };
+            arPills.appendChild(b);
+          });
+
+          const genW = findWidget(this, "num_generations");
+          const genVal = genW ? Number(genW.value) : 1;
+          genLabel.innerHTML = `<span>Generations</span><strong style="color:#c7d2fe">${genVal}</strong>`;
+          genSelect.innerHTML = "";
+          [1, 2, 4, 8].forEach((n) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-view-tab${genVal === n ? " active" : ""}`;
+            b.style.padding = "3px 4px";
+            b.style.fontSize = "9px";
+            b.textContent = String(n);
+            b.onclick = () => {
+              if (genW) genW.value = n;
+              renderFaceUI();
+              app.graph.setDirtyCanvas(true, true);
+            };
+            genSelect.appendChild(b);
+          });
+
           const customMap = readCustomTags();
 
           grid.innerHTML = "";
@@ -560,7 +630,7 @@ app.registerExtension({
           app.graph.setDirtyCanvas(true, true);
         };
 
-        panel.append(header, grid, sliderRow, hint);
+        panel.append(header, grid, sliderRow, controlsRow, hint);
         renderFaceUI();
         this.addDOMWidget("face_ref_panel", "div", panel, { serialize: false });
         this.size[0] = Math.max(this.size[0], 370);

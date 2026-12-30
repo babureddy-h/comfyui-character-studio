@@ -39,6 +39,7 @@ class CharacterStudioFaceBuilder:
                 "character_name": ("STRING", {"default": "my_character"}),
                 "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "3:4 Portrait (896x1152)"}),
                 "similarity": ("INT", {"default": 85, "min": 10, "max": 100, "step": 5}),
+                "num_generations": ("INT", {"default": 1, "min": 1, "max": 8, "step": 1}),
                 "ref1_tag": (ATTRIBUTE_TAGS, {"default": "Face"}),
                 "ref2_tag": (ATTRIBUTE_TAGS, {"default": "Hairstyle"}),
                 "ref3_tag": (ATTRIBUTE_TAGS, {"default": "Skin tone"}),
@@ -79,13 +80,14 @@ class CharacterStudioFaceBuilder:
             },
         }
 
-    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "FLOAT", "IMAGE", "IMAGE", "INT", "STRING")
+    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "FLOAT", "INT", "IMAGE", "IMAGE", "INT", "STRING")
     RETURN_NAMES = (
         "routing_prompt",
         "negative_prompt",
         "width",
         "height",
         "similarity_weight",
+        "batch_size",
         "primary_face_ref",
         "ref_batch",
         "ref_count",
@@ -99,6 +101,7 @@ class CharacterStudioFaceBuilder:
         character_name,
         aspect_ratio,
         similarity,
+        num_generations,
         ref1_tag,
         ref2_tag,
         ref3_tag,
@@ -186,6 +189,7 @@ class CharacterStudioFaceBuilder:
             "height": height,
             "similarity": similarity,
             "similarity_weight": similarity_weight,
+            "num_generations": num_generations,
             "active_references": active_refs,
             "extra_details": extra_details.strip(),
             "targeted_edit": targeted_edit.strip(),
@@ -198,6 +202,7 @@ class CharacterStudioFaceBuilder:
             width,
             height,
             similarity_weight,
+            num_generations,
             primary_ref,
             ref_batch,
             ref_count,
