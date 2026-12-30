@@ -624,13 +624,27 @@ app.registerExtension({
           }
         };
 
-        const writeCustomTag = (slot, text) => {
-          const cw = findWidget(this, "ref_custom_tags_json");
-          if (!cw) return;
+        const readSlotTags = (slot) => {
           const map = readCustomTags();
-          if (text.trim()) map[String(slot)] = text.trim();
-          else delete map[String(slot)];
-          cw.value = JSON.stringify(map);
+          const raw = map[String(slot)];
+          if (Array.isArray(raw)) return raw.filter((t) => t && t !== "None");
+          const tw = findWidget(this, `ref${slot}_tag`);
+          if (typeof raw === "string" && raw.trim()) return [raw.trim()];
+          if (tw && tw.value && tw.value !== "None" && tw.value !== "Custom") return [tw.value];
+          return [];
+        };
+
+        const writeSlotTags = (slot, tags) => {
+          const clean = [...new Set(tags.map((t) => t.trim()).filter((t) => t && t !== "None"))];
+          const cw = findWidget(this, "ref_custom_tags_json");
+          if (cw) {
+            const map = readCustomTags();
+            if (clean.length) map[String(slot)] = clean;
+            else delete map[String(slot)];
+            cw.value = JSON.stringify(map);
+          }
+          const tw = findWidget(this, `ref${slot}_tag`);
+          if (tw) tw.value = clean.length ? (ATTRIBUTE_TAGS.includes(clean[0]) ? clean[0] : "Custom") : "None";
         };
 
         const uploadToSlot = async (file, i) => {
@@ -669,12 +683,10 @@ app.registerExtension({
 
           const customMap = readCustomTags();
 
-          // Render 6 reference cards
+          // Render 6 reference cards (multi-tag support)
           refGrid.innerHTML = "";
           for (let i = 1; i <= 6; i++) {
-            const tw = findWidget(this, `ref${i}_tag`);
-            const tag = tw ? tw.value : "None";
-            const displayTag = tag === "Custom" ? customMap[String(i)] || "Custom" : tag;
+            const slotTags = readSlotTags(i);
 
             const card = document.createElement("div");
             card.className = "cs-ref-card";
@@ -737,47 +749,66 @@ app.registerExtension({
             if (openTagMenuSlot === i) {
               const sel = document.createElement("select");
               sel.className = "cs-tag-menu";
-              ["None", ...ATTRIBUTE_TAGS, "Custom"].forEach((optVal) => {
+              const ph = document.createElement("option");
+              ph.value = "";
+              ph.textContent = "Select tag to add...";
+              sel.appendChild(ph);
+              ATTRIBUTE_TAGS.filter((t) => !slotTags.includes(t)).forEach((optVal) => {
                 const opt = document.createElement("option");
                 opt.value = optVal;
                 opt.textContent = optVal;
-                if (optVal === tag) opt.selected = true;
                 sel.appendChild(opt);
               });
-              sel.onchange = () => {
-                if (tw) tw.value = sel.value;
-                if (sel.value !== "Custom") openTagMenuSlot = null;
-                render();
-              };
-              card.appendChild(sel);
-            }
+              const customOpt = document.createElement("option");
+              customOpt.value = "__custom__";
+              customOpt.textContent = "Custom tag...";
+              sel.appendChild(customOpt);
 
-            if (tag === "Custom") {
               const cin = document.createElement("input");
               cin.type = "text";
               cin.className = "cs-tag-menu";
-              cin.placeholder = "Custom trait...";
-              cin.value = customMap[String(i)] || "";
-              cin.oninput = () => writeCustomTag(i, cin.value);
-              card.appendChild(cin);
+              cin.placeholder = "Type custom tag + Enter";
+              cin.style.display = "none";
+              cin.onkeydown = (e) => {
+                if (e.key === "Enter" && cin.value.trim()) {
+                  writeSlotTags(i, [...slotTags, cin.value.trim()]);
+                  openTagMenuSlot = null;
+                  render();
+                }
+              };
+
+              sel.onchange = () => {
+                if (sel.value === "__custom__") {
+                  cin.style.display = "block";
+                  cin.focus();
+                  return;
+                }
+                if (sel.value) {
+                  writeSlotTags(i, [...slotTags, sel.value]);
+                  openTagMenuSlot = null;
+                  render();
+                }
+              };
+              card.append(sel, cin);
             }
 
-            if (tag && tag !== "None") {
+            if (slotTags.length) {
               const chips = document.createElement("div");
               chips.className = "cs-tag-chips";
-              const chip = document.createElement("span");
-              chip.className = "cs-tag-chip";
-              chip.textContent = `${displayTag} `;
-              const x = document.createElement("button");
-              x.type = "button";
-              x.textContent = "×";
-              x.onclick = () => {
-                if (tw) tw.value = "None";
-                writeCustomTag(i, "");
-                render();
-              };
-              chip.appendChild(x);
-              chips.appendChild(chip);
+              slotTags.forEach((t) => {
+                const chip = document.createElement("span");
+                chip.className = "cs-tag-chip";
+                chip.textContent = `${t} `;
+                const x = document.createElement("button");
+                x.type = "button";
+                x.textContent = "×";
+                x.onclick = () => {
+                  writeSlotTags(i, slotTags.filter((item) => item !== t));
+                  render();
+                };
+                chip.appendChild(x);
+                chips.appendChild(chip);
+              });
               card.appendChild(chips);
             } else {
               const hint = document.createElement("div");

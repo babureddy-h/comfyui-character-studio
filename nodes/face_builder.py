@@ -145,10 +145,27 @@ class CharacterStudioFaceBuilder:
                 continue
             if primary_ref is None or tag == "Face":
                 primary_ref = img
-            resolved_tag = custom_tags.get(str(idx), "").strip() if tag == "Custom" else tag
-            if resolved_tag and resolved_tag != "None":
-                active_refs.append({"slot": idx, "tag": resolved_tag})
-                directives.append(f"take the exact {resolved_tag.lower()} from Image {idx}")
+
+            raw_entry = custom_tags.get(str(idx))
+            slot_tags = []
+            if isinstance(raw_entry, list):
+                slot_tags = [str(t).strip() for t in raw_entry if str(t).strip() and str(t).strip() != "None"]
+            elif isinstance(raw_entry, str) and raw_entry.strip() and tag == "Custom":
+                slot_tags = [raw_entry.strip()]
+
+            if not slot_tags and tag and tag not in ("None", "Custom"):
+                slot_tags = [tag]
+            elif tag and tag not in ("None", "Custom") and tag not in slot_tags:
+                slot_tags.insert(0, tag)
+
+            if slot_tags:
+                if "Face" in slot_tags:
+                    primary_ref = img
+                for t in slot_tags:
+                    active_refs.append({"slot": idx, "tag": t})
+                joined = " and ".join(t.lower() for t in slot_tags)
+                directives.append(f"take the exact {joined} from Image {idx}")
+
             if isinstance(img, torch.Tensor):
                 batch_tensors.append(_resize_tensor(img[:1], 1024, 1024, "center_crop"))
 
