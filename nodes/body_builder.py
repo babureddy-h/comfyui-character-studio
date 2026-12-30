@@ -187,40 +187,52 @@ class CharacterStudioBodyBuilder:
                 traits.append(f"{val.lower()} {label}")
 
         ref_token = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if model_preset == "MiniMax H3" else "Image 1")
+        clean_outfit = outfit.strip() if outfit and outfit.strip().lower() != "auto" else "a simple matching black cotton bra and underwear"
+        clean_body_notes = body_notes.strip() if body_notes and body_notes.strip().lower() != "auto" else ""
+        clean_notes = notes.strip() if notes and notes.strip().lower() != "auto" else ""
+        possessive = "her" if gender == "WOMAN" else "his"
 
         if mode == "EDIT":
-            parts = [f"Edit {ref_token}: adjust body proportions to " + (", ".join(traits) if traits else "match target build")]
-            if outfit.strip():
-                parts.append(f"wearing {outfit.strip()}")
-            if body_notes.strip():
-                parts.append(body_notes.strip())
-            if notes.strip():
-                parts.append(notes.strip())
-            parts.append("keep face, identity, lighting, and studio background consistent, raw photo realism")
+            parts = [f"Edit {ref_token}: keep the exact same face, identity, expression, hair, and natural youthful skin tone, and adjust only the body proportions to " + (", ".join(traits) if traits else "match target build")]
+            if clean_outfit:
+                parts.append(f"wearing {clean_outfit}")
+            if clean_body_notes:
+                parts.append(clean_body_notes)
+            if clean_notes:
+                parts.append(clean_notes)
+            parts.append("clean seamless light-grey studio background, soft even studio lighting, natural photographic realism")
         else:
+            # Lead strongly with full-length camera distance so close-up face references
+            # NEVER hijack framing into a tight chest-up portrait.
             parts = [
-                f"Generate a full-body head-to-toe front-facing studio photograph of a {subject_word} ({character_name or 'subject'}) "
-                f"standing straight facing the camera on a clean seamless light-grey studio backdrop",
+                f"Wide full-length head-to-toe studio photograph of a {subject_word} standing straight facing the camera, "
+                f"camera positioned far back capturing the entire body from the top of {possessive} head all the way down to {possessive} bare feet standing flat on the studio floor, "
+                f"with clear empty space above {possessive} head and visible floor beneath {possessive} feet",
             ]
             if ref_count > 0:
-                parts.append(f"preserve the exact face, facial features, hair, and skin tone from {ref_token}")
+                parts.append(
+                    f"use the exact same face, facial structure, eyes, eyebrows, nose, lips, hair color, hairstyle, and smooth natural youthful skin tone of the {subject_word} from {ref_token}, "
+                    f"without copying the close-up portrait framing or crop of {ref_token}"
+                )
             if traits:
-                parts.append("body proportions: " + ", ".join(traits))
-            if outfit.strip():
-                parts.append(f"wearing {outfit.strip()}")
-            if body_notes.strip():
-                parts.append(body_notes.strip())
-            if notes.strip():
-                parts.append(notes.strip())
+                parts.append("body structure and proportions: " + ", ".join(traits))
+            if clean_outfit:
+                parts.append(f"wearing {clean_outfit}")
+            if clean_body_notes:
+                parts.append(clean_body_notes)
+            if clean_notes:
+                parts.append(clean_notes)
             parts.append(
-                "natural human anatomy, realistic skin texture with visible pores, authentic soft studio daylight, "
-                "sharp focus from head to bare feet, 50mm lens, unretouched photograph, no beauty filter"
+                f"clean seamless light-grey cyclorama studio background and floor, arms relaxed naturally at {possessive} sides, "
+                "natural human anatomy, smooth healthy natural skin matching the face reference, soft even diffused studio daylight, "
+                "sharp focus head to bare feet, 35mm full-body studio photograph"
             )
 
-        body_prompt = ", ".join(parts)
+        body_prompt = ". ".join(parts)
         negative_prompt = (
-            "cropped head, cropped feet, plastic skin, airbrushed, doll-like, CGI, 3d render, "
-            "deformed anatomy, extra limbs, blurry, oversaturated, uncanny valley"
+            "close-up, portrait crop, head and shoulders, waist-up, cropped head, cropped legs, cropped feet, "
+            "aged skin, blotchy skin, heavy freckles, sun damage, wrinkled, plastic skin, doll-like, CGI, 3d render, "
+            "deformed anatomy, extra limbs, blurry, oversaturated"
         )
 
         face_meta = {}

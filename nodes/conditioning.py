@@ -92,7 +92,9 @@ class CharacterStudioConditioning:
 
             images_vl = []
             ref_latents = []
-            target_res = max(512, min(width, height))
+            # Keep reference VL resolution capped near native Qwen-Image 2.1 scale (<= 1024;
+            # 768 in Vision Blend so close-up portrait crops don't hijack full-body framing)
+            target_res = min(768, max(512, min(width, height))) if is_qwen21_vision else min(1024, max(512, min(width, height)))
             for i in range(src.shape[0]):
                 img = src[i:i + 1]
                 samples = img.movedim(-1, 1)
