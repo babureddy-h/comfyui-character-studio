@@ -191,6 +191,8 @@ class CharacterStudioFaceBuilder:
         directives = []
         primary_ref = None
 
+        width, height = ASPECT_RATIOS.get(aspect_ratio, (896, 1152))
+
         from .ref_router import _resize_tensor
         import torch
 
@@ -230,7 +232,7 @@ class CharacterStudioFaceBuilder:
                 directives.append(f"take the exact {joined} from {ref_token}")
 
             if isinstance(img, torch.Tensor):
-                batch_tensors.append(_resize_tensor(img[:1], 1024, 1024, "center_crop"))
+                batch_tensors.append(_resize_tensor(img[:1], height, width, "center_crop"))
 
         if primary_ref is None:
             primary_ref = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
@@ -242,24 +244,32 @@ class CharacterStudioFaceBuilder:
             ref_batch = primary_ref
             ref_count = 0
 
-        width, height = ASPECT_RATIOS.get(aspect_ratio, (896, 1152))
         similarity_weight = round(similarity / 100.0, 2)
+        if similarity >= 85:
+            sim_phrase = "closely preserve exact identity and facial structure"
+        elif similarity >= 40:
+            sim_phrase = "blend features naturally while keeping strong resemblance"
+        else:
+            sim_phrase = "create a fresh face loosely inspired by the references"
 
         parts = [
-            f"Ultra-realistic portrait photograph of {character_name or 'the character'}",
-            "natural skin texture with visible pores, subtle imperfections, authentic studio daylight, 85mm lens, photorealistic",
+            f"Unretouched candid 85mm f/2.0 portrait photograph of {character_name or 'a person'}",
         ]
         if directives:
-            parts.insert(1, "; ".join(directives))
+            parts.append(f"{sim_phrase}: " + "; ".join(directives))
         if extra_details.strip():
             parts.append(extra_details.strip())
         if targeted_edit.strip():
             parts.append(f"targeted adjustments: {targeted_edit.strip()}")
+        parts.append(
+            "real human skin pores, micro-texture, natural skin tone variation, subtle vellus hair, "
+            "authentic natural daylight, crisp eye catchlights, raw photo realism, no beauty filter"
+        )
 
         routing_prompt = ", ".join(parts)
         negative_prompt = (
-            "plastic skin, airbrushed, waxy, CGI, 3d render, cartoon, anime, "
-            "deformed face, asymmetric eyes, blurry, oversaturated, uncanny valley"
+            "plastic skin, smooth airbrushed skin, doll-like, wax figure, beauty filter, over-smoothed, "
+            "CGI, 3d render, illustration, anime, deformed face, asymmetric eyes, blurry, oversaturated, uncanny valley"
         )
 
         config = {

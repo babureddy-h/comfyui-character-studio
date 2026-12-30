@@ -22,11 +22,20 @@ def _resize_tensor(img: torch.Tensor, target_h: int, target_w: int, mode: str = 
         x0 = (target_w - nw) // 2
         canvas[:, :, y0:y0 + nh, x0:x0 + nw] = x_scaled
         x = canvas
-    else:  # center_crop
+    elif mode == "pad_neutral":
+        scale = min(target_w / w, target_h / h)
+        nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+        x_scaled = F.interpolate(x, size=(nh, nw), mode="bilinear", align_corners=False)
+        canvas = torch.full((b, c, target_h, target_w), 0.5, dtype=x.dtype, device=x.device)
+        y0 = (target_h - nh) // 2
+        x0 = (target_w - nw) // 2
+        canvas[:, :, y0:y0 + nh, x0:x0 + nw] = x_scaled
+        x = canvas
+    else:  # center_crop (top-biased vertically for portraits)
         scale = max(target_w / w, target_h / h)
         nw, nh = max(target_w, int(round(w * scale))), max(target_h, int(round(h * scale)))
         x_scaled = F.interpolate(x, size=(nh, nw), mode="bilinear", align_corners=False)
-        y0 = (nh - target_h) // 2
+        y0 = max(0, (nh - target_h) // 4)
         x0 = (nw - target_w) // 2
         x = x_scaled[:, :, y0:y0 + target_h, x0:x0 + target_w]
 
@@ -46,7 +55,7 @@ class CharacterStudioRefRouter:
         return {
             "required": {
                 "target_size": ([512, 768, 896, 1024], {"default": 1024}),
-                "resize_mode": (["center_crop", "pad_black", "stretch"], {"default": "center_crop"}),
+                "resize_mode": (["center_crop", "pad_neutral", "pad_black", "stretch"], {"default": "center_crop"}),
             },
             "optional": {
                 "face_config_json": ("STRING", {"forceInput": True}),
