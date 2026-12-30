@@ -3,21 +3,39 @@ import { api } from "../../../scripts/api.js";
 
 const ATTRIBUTE_TAGS = [
   "Face",
+  "Face shape",
+  "Eyes",
+  "Eye color",
+  "Eye shape",
+  "Eyebrows",
+  "Nose",
+  "Lips",
+  "Lip size",
+  "Cheekbones",
+  "Jawline",
   "Hairstyle",
   "Hair color",
-  "Eye color",
+  "Hair texture",
   "Skin tone",
-  "Nose & lips",
+  "Skin texture",
+  "Freckles & moles",
   "Expression",
   "Makeup",
 ];
 
 const FRAME_PRESETS = [
-  { label: "1:1", value: "1:1 Square (1024x1024)", w: 1024, h: 1024, ratio: [1, 1] },
-  { label: "4:5", value: "4:5 Social (896x1120)", w: 896, h: 1120, ratio: [4, 5] },
-  { label: "3:4", value: "3:4 Portrait (896x1152)", w: 896, h: 1152, ratio: [3, 4] },
-  { label: "9:16", value: "9:16 Vertical (768x1344)", w: 768, h: 1344, ratio: [9, 16] },
+  { label: "1:1", value: "1:1 Square (1024x1024)", w: 2048, h: 2048, ratio: [1, 1] },
+  { label: "4:5", value: "4:5 Social (896x1120)", w: 1792, h: 2240, ratio: [4, 5] },
+  { label: "3:4", value: "3:4 Portrait (896x1152)", w: 1792, h: 2304, ratio: [3, 4] },
+  { label: "2:3", value: "2:3 Portrait (832x1248)", w: 1664, h: 2496, ratio: [2, 3] },
 ];
+
+const GEN_CAPTIONS = {
+  1: "ONE RENDER FROM THE PROMPT",
+  2: "TWO RENDERS FROM THE PROMPT",
+  3: "THREE RENDERS FROM THE PROMPT",
+  4: "FOUR RENDERS FROM THE PROMPT",
+};
 
 const BODY_REGION_OPTIONS = {
   shoulders: ["narrow", "balanced", "broad", "athletic"],
@@ -487,6 +505,14 @@ app.registerExtension({
         // Top bar
         const topbar = document.createElement("div");
         topbar.className = "cs-topbar";
+
+        const nameCol = document.createElement("div");
+        nameCol.style.cssText = "flex:1;display:flex;flex-direction:column;gap:3px;";
+        const nameLbl = document.createElement("span");
+        nameLbl.className = "cs-sec-label";
+        nameLbl.textContent = "CHARACTER NAME";
+        const nameRow = document.createElement("div");
+        nameRow.style.cssText = "display:flex;align-items:center;gap:8px;";
         const nameWrap = document.createElement("div");
         nameWrap.className = "cs-name-wrap";
         const nameInput = document.createElement("input");
@@ -498,6 +524,11 @@ app.registerExtension({
           if (w) w.value = nameInput.value;
         };
         nameWrap.appendChild(nameInput);
+        const saveHint = document.createElement("span");
+        saveHint.style.cssText = "font-size:9px;color:#6b7280;white-space:nowrap;";
+        saveHint.textContent = 'Name it to save as "<name> Front.png"';
+        nameRow.append(nameWrap, saveHint);
+        nameCol.append(nameLbl, nameRow);
 
         const createBtn = document.createElement("button");
         createBtn.type = "button";
@@ -507,10 +538,14 @@ app.registerExtension({
         editBtn.type = "button";
         editBtn.className = "cs-mode-btn";
         editBtn.textContent = "EDIT";
+        const modelBadge = document.createElement("span");
+        modelBadge.className = "cs-mode-btn";
+        modelBadge.style.cursor = "default";
+        modelBadge.textContent = "LOCAL";
         createBtn.onclick = () => { mode = "CREATE"; render(); };
         editBtn.onclick = () => { mode = "EDIT"; render(); };
 
-        topbar.append(nameWrap, createBtn, editBtn);
+        topbar.append(nameCol, createBtn, editBtn, modelBadge);
 
         // Two-column main grid
         const mainGrid = document.createElement("div");
@@ -551,9 +586,15 @@ app.registerExtension({
         frameBtns.className = "cs-frame-btns";
         const frameCanvas = document.createElement("div");
         frameCanvas.className = "cs-frame-canvas";
+        frameCanvas.style.position = "relative";
+        const outputLbl = document.createElement("span");
+        outputLbl.style.cssText = "position:absolute;top:6px;left:8px;font-size:8px;color:#6b7280;letter-spacing:0.08em;";
+        outputLbl.textContent = "OUTPUT";
+        const frameRatioLbl = document.createElement("span");
+        frameRatioLbl.style.cssText = "position:absolute;bottom:6px;right:8px;font-size:8.5px;color:#9ca3af;font-weight:700;";
         const frameBox = document.createElement("div");
         frameBox.className = "cs-frame-box";
-        frameCanvas.appendChild(frameBox);
+        frameCanvas.append(outputLbl, frameBox, frameRatioLbl);
         const dimRow = document.createElement("div");
         dimRow.className = "cs-dim-row";
         frameSec.append(frameBtns, frameCanvas, dimRow);
@@ -593,7 +634,10 @@ app.registerExtension({
         genSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">05 GENERATIONS</span></div>`;
         const genRow = document.createElement("div");
         genRow.className = "cs-gen-row";
-        genSec.appendChild(genRow);
+        const genCaption = document.createElement("div");
+        genCaption.style.cssText = "font-size:8px;color:#6b7280;letter-spacing:0.06em;margin-bottom:6px;";
+        genCaption.textContent = "ONE RENDER FROM THE PROMPT";
+        genSec.append(genRow, genCaption);
 
         const runBtn = document.createElement("button");
         runBtn.type = "button";
@@ -834,7 +878,7 @@ app.registerExtension({
 
           // Render 03 FRAME
           const arW = findWidget(this, "aspect_ratio");
-          const curAR = FRAME_PRESETS.find((p) => p.value === arW?.value) || FRAME_PRESETS[2];
+          const curAR = FRAME_PRESETS.find((p) => p.value === arW?.value) || FRAME_PRESETS[0];
           frameBtns.innerHTML = "";
           FRAME_PRESETS.forEach((fp) => {
             const b = document.createElement("button");
@@ -852,6 +896,7 @@ app.registerExtension({
           const scale = maxBox / Math.max(rw, rh);
           frameBox.style.width = `${Math.round(rw * scale)}px`;
           frameBox.style.height = `${Math.round(rh * scale)}px`;
+          frameRatioLbl.textContent = curAR.label;
           const mp = ((curAR.w * curAR.h) / 1_000_000).toFixed(1);
           dimRow.innerHTML = `<span class="cs-dim-big">${curAR.w} × ${curAR.h}</span><span class="cs-dim-mp">${mp} MP</span>`;
 
@@ -864,6 +909,7 @@ app.registerExtension({
           // Render 05 GENERATIONS
           const genW = findWidget(this, "num_generations");
           const genVal = Number(genW?.value ?? 1);
+          genCaption.textContent = GEN_CAPTIONS[genVal] || `${genVal} RENDERS FROM THE PROMPT`;
           genRow.innerHTML = "";
           [1, 2, 3, 4].forEach((n) => {
             const b = document.createElement("button");
@@ -1076,7 +1122,7 @@ app.registerExtension({
         head.className = "cs-sec-head";
         const label = document.createElement("span");
         label.className = "cs-sec-label";
-        label.textContent = "RESULTS";
+        label.textContent = "01 RESULTS";
         const badge = document.createElement("span");
         badge.className = "cs-clear-all";
         badge.textContent = "NO TAKES YET";
