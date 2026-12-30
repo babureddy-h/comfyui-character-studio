@@ -100,128 +100,199 @@ export function loadHM08() {
   return _hm08Promise;
 }
 
-export function computeMorphWeights(getVal, isMan) {
+function sliderToSigned(s) {
+  const v = Number.isFinite(s) ? Math.max(0, Math.min(1000, s)) : 100;
+  if (Math.abs(v - 100) < 0.5) return 0;
+  if (v < 100) return -((100 - v) / 65.0);          // 0 -> -1.54, 100 -> 0
+  if (v <= 200) return (v - 100) / 60.0;            // 200 -> +1.67 (obese / heavy)
+  return 1.67 + (v - 200) / 145.0;                  // 1000 -> +7.19 (extreme)
+}
+
+export function computeMorphWeights(getVal, isMan, getSlider = null) {
   const weights = {};
   const add = (name, w) => {
     if (!w) return;
     weights[name] = (weights[name] || 0) + w;
   };
-
+  const sv = (k) => (getSlider ? getSlider(k) : null);
   const pfx = isMan ? "m_" : "f_";
+
+  const addSliderPair = (val, negMorph, posMorph, negScale = 1.0, posScale = 1.0) => {
+    const s = sliderToSigned(val);
+    if (s < 0) add(negMorph, -s * negScale);
+    else if (s > 0) add(posMorph, s * posScale);
+  };
+
+  // BUILD (slider 0..1000: 100 neutral, 200 obese/heavy, up to 1000 extreme)
+  const buildS = sv("build_preset");
   const build = getVal("build_preset") || "Fit-curvy";
-  if (build === "Slim") {
-    add(pfx + "weight_dec", 0.95);
-    add(pfx + "muscle_dec", 0.35);
-  } else if (build === "Petite") {
-    add(pfx + "weight_dec", 0.85);
-    add(pfx + "muscle_dec", 0.45);
-  } else if (build === "Tall & Slender") {
-    add(pfx + "weight_dec", 0.85);
-    add(pfx + "muscle_dec", 0.25);
+  if (build === "Muscular" && (buildS == null || buildS <= 200)) {
+    const w = buildS != null ? Math.max(0.2, sliderToSigned(buildS)) : 1.4;
+    add(pfx + "muscle_inc", w);
+    add(pfx + "weight_dec", 0.12);
+  } else if (build === "Athletic / Fit" && buildS != null && buildS >= 100 && buildS <= 145) {
+    add(pfx + "muscle_inc", 0.75 + (buildS - 100) * 0.015);
+    add(pfx + "weight_dec", 0.18);
+  } else if (build === "Curvy / Hourglass" && buildS != null && buildS >= 120 && buildS <= 165) {
+    if (!isMan) add("hourglass", 0.95);
+    add(pfx + "weight_inc", (buildS - 100) / 80);
+    add("hips_inc", 0.45);
+    add("waist_narrow", 0.25);
+  } else if (buildS != null) {
+    const s = sliderToSigned(buildS);
+    if (s < 0) {
+      add(pfx + "weight_dec", -s * 0.95);
+      add(pfx + "muscle_dec", -s * 0.45);
+    } else if (s > 0) {
+      // Smooth heavy/obese body mass expansion (strong at 200, dramatic up to 1000!)
+      add(pfx + "weight_inc", s * 1.15);
+      add("stomach_soft", Math.min(4.0, s * 0.55));
+      add("hips_inc", s * 0.35);
+      add("thighs_inc", s * 0.38);
+      add("waist_wide", s * 0.42);
+      if (!isMan) add("bust_inc", s * 0.22);
+    }
   } else if (build === "Fit-curvy") {
     add(pfx + "muscle_inc", 0.35);
     if (!isMan) add("hourglass", 0.45);
-  } else if (build === "Athletic / Fit") {
-    add(pfx + "muscle_inc", 0.85);
-    add(pfx + "weight_dec", 0.20);
-  } else if (build === "Curvy / Hourglass") {
-    if (!isMan) add("hourglass", 1.0);
-    add(pfx + "weight_inc", 0.35);
-    add("hips_inc", 0.45);
-    add("waist_narrow", 0.35);
-  } else if (build === "Soft / Average") {
-    add(pfx + "weight_inc", 0.70);
-    add(pfx + "muscle_dec", 0.35);
-  } else if (build === "Muscular") {
-    add(pfx + "muscle_inc", 1.40);
-    add(pfx + "weight_dec", 0.15);
   }
 
   // Shoulders
-  const sh = getVal("shoulders");
-  if (sh === "Narrow") add("shoulders_dec", 0.95);
-  else if (sh === "Balanced") add("shoulders_inc", 0.15);
-  else if (sh === "Athletic") add("shoulders_inc", 0.65);
-  else if (sh === "Broad") add("shoulders_inc", 0.95);
-  else if (sh === "Very broad") add("shoulders_inc", 1.50);
+  const shS = sv("shoulders");
+  if (shS != null) addSliderPair(shS, "shoulders_dec", "shoulders_inc", 0.95, 0.95);
+  else {
+    const sh = getVal("shoulders");
+    if (sh === "Narrow") add("shoulders_dec", 0.95);
+    else if (sh === "Balanced") add("shoulders_inc", 0.15);
+    else if (sh === "Athletic") add("shoulders_inc", 0.65);
+    else if (sh === "Broad") add("shoulders_inc", 0.95);
+    else if (sh === "Very broad") add("shoulders_inc", 1.50);
+  }
 
-  // Waist
-  const wa = getVal("waist");
-  if (wa === "Very slim") add("waist_narrow", 1.25);
-  else if (wa === "Slim") add("waist_narrow", 0.75);
-  else if (wa === "Defined") add("waist_narrow", 0.35);
-  else if (wa === "Average") add("waist_wide", 0.55);
-  else if (wa === "Soft") add("waist_wide", 1.15);
+  // Waist (true radial cinch/expand strictly on torso)
+  const waS = sv("waist");
+  if (waS != null) addSliderPair(waS, "waist_narrow", "waist_wide", 0.90, 0.95);
+  else {
+    const wa = getVal("waist");
+    if (wa === "Very slim") add("waist_narrow", 1.25);
+    else if (wa === "Slim") add("waist_narrow", 0.75);
+    else if (wa === "Defined") add("waist_narrow", 0.35);
+    else if (wa === "Average") add("waist_wide", 0.55);
+    else if (wa === "Soft") add("waist_wide", 1.15);
+    else if (wa === "Thick / Heavy") add("waist_wide", 1.65);
+  }
 
   // Hips
-  const hi = getVal("hips");
-  if (hi === "Narrow") add("hips_dec", 1.0);
-  else if (hi === "Wide") add("hips_inc", 0.95);
-  else if (hi === "Curvy") add("hips_inc", 1.45);
+  const hiS = sv("hips");
+  if (hiS != null) addSliderPair(hiS, "hips_dec", "hips_inc", 1.0, 1.0);
+  else {
+    const hi = getVal("hips");
+    if (hi === "Narrow") add("hips_dec", 1.0);
+    else if (hi === "Wide") add("hips_inc", 0.95);
+    else if (hi === "Curvy") add("hips_inc", 1.45);
+    else if (hi === "Very wide / Heavy") add("hips_inc", 1.75);
+  }
 
   // Thighs
-  const th = getVal("thighs");
-  if (th === "Slender") add("thighs_dec", 1.0);
-  else if (th === "Toned") add("thighs_inc", 0.35);
-  else if (th === "Athletic") add("thighs_inc", 0.70);
-  else if (th === "Curvy") add("thighs_inc", 1.10);
-  else if (th === "Thick") add("thighs_inc", 1.55);
+  const thS = sv("thighs");
+  if (thS != null) addSliderPair(thS, "thighs_dec", "thighs_inc", 1.0, 1.0);
+  else {
+    const th = getVal("thighs");
+    if (th === "Slender") add("thighs_dec", 1.0);
+    else if (th === "Toned") add("thighs_inc", 0.35);
+    else if (th === "Athletic") add("thighs_inc", 0.70);
+    else if (th === "Curvy") add("thighs_inc", 1.10);
+    else if (th === "Thick") add("thighs_inc", 1.55);
+    else if (th === "Heavy / Very thick") add("thighs_inc", 1.80);
+  }
 
   // Bust (WOMAN) / Chest (MAN)
-  const bu = getVal("bust");
-  if (isMan) {
-    if (bu === "Small") add("pec_dec", 1.0);
-    else if (bu === "Medium") add("pec_inc", 0.40);
-    else if (bu === "Full") add("pec_inc", 1.05);
-    else if (bu === "Very full") add("pec_inc", 1.60);
+  const buS = sv("bust");
+  if (buS != null) {
+    if (isMan) addSliderPair(buS, "pec_dec", "pec_inc", 1.0, 1.05);
+    else addSliderPair(buS, "bust_dec", "bust_inc", 1.0, 0.95);
   } else {
-    if (bu === "Small") add("bust_dec", 1.0);
-    else if (bu === "Medium") add("bust_inc", 0.35);
-    else if (bu === "Full") add("bust_inc", 0.95);
-    else if (bu === "Very full") add("bust_inc", 1.45);
+    const bu = getVal("bust");
+    if (isMan) {
+      if (bu === "Small") add("pec_dec", 1.0);
+      else if (bu === "Medium") add("pec_inc", 0.40);
+      else if (bu === "Full") add("pec_inc", 1.05);
+      else if (bu === "Very full") add("pec_inc", 1.60);
+    } else {
+      if (bu === "Small") add("bust_dec", 1.0);
+      else if (bu === "Medium") add("bust_inc", 0.35);
+      else if (bu === "Full") add("bust_inc", 0.95);
+      else if (bu === "Very full") add("bust_inc", 1.45);
+    }
   }
 
   // Stomach
-  const st = getVal("stomach");
-  if (st === "Flat") add("stomach_tone", 0.85);
-  else if (st === "Toned") add("stomach_tone", 0.65);
-  else if (st === "Defined abs") add("stomach_tone", 1.25);
-  else if (st === "Soft") add("stomach_soft", 0.95);
+  const stS = sv("stomach");
+  if (stS != null) addSliderPair(stS, "stomach_tone", "stomach_soft", 0.95, 0.95);
+  else {
+    const st = getVal("stomach");
+    if (st === "Flat") add("stomach_tone", 0.85);
+    else if (st === "Toned") add("stomach_tone", 0.65);
+    else if (st === "Defined abs") add("stomach_tone", 1.25);
+    else if (st === "Soft") add("stomach_soft", 0.95);
+    else if (st === "Heavy / Prominent") add("stomach_soft", 1.65);
+  }
 
   // Glutes
-  const gl = getVal("glutes");
-  if (gl === "Slim") add("glutes_dec", 1.0);
-  else if (gl === "Toned") add("glutes_inc", 0.45);
-  else if (gl === "Sculpted") add("glutes_inc", 1.0);
-  else if (gl === "Full") add("glutes_inc", 1.55);
+  const glS = sv("glutes");
+  if (glS != null) addSliderPair(glS, "glutes_dec", "glutes_inc", 1.0, 1.05);
+  else {
+    const gl = getVal("glutes");
+    if (gl === "Slim") add("glutes_dec", 1.0);
+    else if (gl === "Toned") add("glutes_inc", 0.45);
+    else if (gl === "Sculpted") add("glutes_inc", 1.0);
+    else if (gl === "Full") add("glutes_inc", 1.55);
+  }
 
   // Arms
-  const ar = getVal("arms");
-  if (ar === "Slender") add("arms_dec", 1.0);
-  else if (ar === "Toned") add("arms_inc", 0.45);
-  else if (ar === "Athletic") add("arms_inc", 1.0);
-  else if (ar === "Muscular") add("arms_inc", 1.55);
-  else if (ar === "Soft") add("arms_dec", 0.35);
+  const arS = sv("arms");
+  if (arS != null) addSliderPair(arS, "arms_dec", "arms_inc", 1.0, 1.05);
+  else {
+    const ar = getVal("arms");
+    if (ar === "Slender") add("arms_dec", 1.0);
+    else if (ar === "Toned") add("arms_inc", 0.45);
+    else if (ar === "Athletic") add("arms_inc", 1.0);
+    else if (ar === "Muscular") add("arms_inc", 1.55);
+    else if (ar === "Soft") add("arms_dec", 0.35);
+  }
 
   // Calves
-  const ca = getVal("calves");
-  if (ca === "Slim" || ca === "Slender") add("calves_dec", 1.0);
-  else if (ca === "Toned") add("calves_inc", 0.45);
-  else if (ca === "Athletic") add("calves_inc", 1.0);
-  else if (ca === "Full") add("calves_inc", 1.25);
-  else if (ca === "Muscular") add("calves_inc", 1.55);
+  const caS = sv("calves");
+  if (caS != null) addSliderPair(caS, "calves_dec", "calves_inc", 1.0, 1.05);
+  else {
+    const ca = getVal("calves");
+    if (ca === "Slim" || ca === "Slender") add("calves_dec", 1.0);
+    else if (ca === "Toned") add("calves_inc", 0.45);
+    else if (ca === "Athletic") add("calves_inc", 1.0);
+    else if (ca === "Full") add("calves_inc", 1.25);
+    else if (ca === "Muscular") add("calves_inc", 1.55);
+  }
 
-  const heightMap = {
-    Auto: 1.0,
-    '5\'0" (152 cm)': 0.92,
-    '5\'2" (157 cm)': 0.95,
-    '5\'4" (163 cm)': 0.98,
-    '5\'6" (168 cm)': 1.0,
-    '5\'8" (173 cm)': 1.03,
-    '5\'10" (178 cm)': 1.06,
-    '6\'0" (183 cm)': 1.09,
-  };
-  const hScale = heightMap[getVal("height")] ?? 1.0;
+  // Height slider 0..1000: 100 -> 1.0x, 200 -> 1.18x, 1000 -> 1.85x (auto-zoomed in render!)
+  const hS = sv("height");
+  let hScale = 1.0;
+  if (hS != null) {
+    if (hS <= 100) hScale = 0.80 + (hS / 100) * 0.20;
+    else if (hS <= 200) hScale = 1.0 + ((hS - 100) / 100) * 0.18;
+    else hScale = 1.18 + ((hS - 200) / 800) * 0.67;
+  } else {
+    const heightMap = {
+      Auto: 1.0,
+      '5\'0" (152 cm)': 0.92,
+      '5\'2" (157 cm)': 0.95,
+      '5\'4" (163 cm)': 0.98,
+      '5\'6" (168 cm)': 1.0,
+      '5\'8" (173 cm)': 1.03,
+      '5\'10" (178 cm)': 1.06,
+      '6\'0" (183 cm)': 1.09,
+    };
+    hScale = heightMap[getVal("height")] ?? 1.0;
+  }
 
   return { weights, hScale };
 }
@@ -445,7 +516,7 @@ export class HM08Viewport {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.data.tris, gl.STATIC_DRAW);
   }
 
-  render(getVal, isMan, yawDeg, pitchDeg, showSkin = false) {
+  render(getVal, isMan, yawDeg, pitchDeg, showSkin = false, getSlider = null) {
     const rect = this.canvas.getBoundingClientRect();
     const cw = Math.max(180, Math.round(rect.width || 260));
     const ch = Math.max(260, Math.round(rect.height || 360));
@@ -459,12 +530,24 @@ export class HM08Viewport {
       return {};
     }
 
-    const { weights, hScale } = computeMorphWeights(getVal, isMan);
+    const { weights, hScale } = computeMorphWeights(getVal, isMan, getSlider);
     const key = `${isMan ? "M" : "F"}|${JSON.stringify(weights)}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
       buildMorphedVerts(this.data, isMan, weights, this.morphed);
       computeSmoothNormals(this.morphed, this.data.tris, this.data.nt, this.data.nv, this.normals);
+      // Recompute live extents so extreme values up to 1000 stay cleanly framed
+      let maxAbsX = 0.25, maxAbsZ = 0.16, minY = 0.0, maxY = isMan ? this.data.maleH : this.data.femaleH;
+      for (let i = 0; i < this.data.nv; i++) {
+        const ax = Math.abs(this.morphed[i * 3]);
+        const py = this.morphed[i * 3 + 1];
+        const az = Math.abs(this.morphed[i * 3 + 2]);
+        if (ax > maxAbsX) maxAbsX = ax;
+        if (az > maxAbsZ) maxAbsZ = az;
+        if (i === 0 || py < minY) minY = py;
+        if (i === 0 || py > maxY) maxY = py;
+      }
+      this._bounds = { maxAbsX, maxAbsZ, minY, maxY };
       if (this.gl) {
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboPos);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, this.morphed, this.gl.DYNAMIC_DRAW);
@@ -473,9 +556,11 @@ export class HM08Viewport {
       }
     }
 
-    const baseH = isMan ? this.data.maleH : this.data.femaleH;
-    const centerY = baseH * 0.5;
-    const fov = 3.2;
+    const b = this._bounds || { maxAbsX: 0.25, maxAbsZ: 0.16, minY: 0.0, maxY: isMan ? this.data.maleH : this.data.femaleH };
+    const meshH = Math.max(0.5, b.maxY - b.minY);
+    const centerY = (b.minY + b.maxY) * 0.5;
+    const maxHoriz = Math.max(b.maxAbsX, b.maxAbsZ);
+    const fov = Math.max(3.2, maxHoriz * 5.0 + 1.8);
 
     const yaw = (yawDeg * Math.PI) / 180;
     const pitch = (pitchDeg * Math.PI) / 180;
@@ -490,7 +575,9 @@ export class HM08Viewport {
     ]);
 
     const aspect = cw / ch;
-    const fitY = (1.76 / baseH) * hScale;
+    const fitByH = (1.76 / meshH) * Math.min(hScale, 1.15);
+    const fitByW = (0.86 * aspect) / Math.max(0.18, maxHoriz);
+    const fitY = Math.min(fitByH, fitByW);
     const fitX = fitY / aspect;
 
     if (this.gl) {

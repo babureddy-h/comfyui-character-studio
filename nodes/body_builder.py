@@ -35,6 +35,8 @@ BUILD_PRESETS = [
     "Athletic / Fit",
     "Curvy / Hourglass",
     "Soft / Average",
+    "Plus-size / Full",
+    "Obese / Heavy",
     "Muscular",
     "Petite",
     "Tall & Slender",
@@ -42,11 +44,11 @@ BUILD_PRESETS = [
 ]
 
 SHOULDERS_OPTIONS = ["Auto", "Narrow", "Balanced", "Broad", "Very broad", "Athletic"]
-WAIST_OPTIONS = ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"]
-HIPS_OPTIONS = ["Auto", "Narrow", "Balanced", "Wide", "Curvy"]
-THIGHS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"]
+WAIST_OPTIONS = ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft", "Thick / Heavy"]
+HIPS_OPTIONS = ["Auto", "Narrow", "Balanced", "Wide", "Curvy", "Very wide / Heavy"]
+THIGHS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick", "Heavy / Very thick"]
 BUST_OPTIONS = ["Auto", "Small", "Medium", "Full", "Very full"]
-STOMACH_OPTIONS = ["Auto", "Flat", "Toned", "Defined abs", "Soft"]
+STOMACH_OPTIONS = ["Auto", "Flat", "Toned", "Defined abs", "Soft", "Heavy / Prominent"]
 GLUTES_OPTIONS = ["Auto", "Slim", "Toned", "Sculpted", "Full"]
 ARMS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Muscular", "Soft"]
 CALVES_OPTIONS = ["Auto", "Slim", "Slender", "Toned", "Athletic", "Full", "Muscular"]
@@ -94,6 +96,7 @@ class CharacterStudioBodyBuilder:
             "optional": {
                 "face_config_json": ("STRING", {"forceInput": True}),
                 "face_image": ("IMAGE",),
+                "body_sliders_json": ("STRING", {"default": "", "multiline": False}),
             },
         }
 
@@ -155,6 +158,7 @@ class CharacterStudioBodyBuilder:
         face_filename="",
         face_config_json="",
         face_image=None,
+        body_sliders_json="",
     ):
         import torch
 
@@ -167,23 +171,62 @@ class CharacterStudioBodyBuilder:
         subject_word = "woman" if gender == "WOMAN" else "man"
         chest_label = "bust" if gender == "WOMAN" else "chest"
 
+        sliders = {}
+        if body_sliders_json:
+            try:
+                parsed = json.loads(body_sliders_json)
+                if isinstance(parsed, dict):
+                    sliders = {k: float(v) for k, v in parsed.items() if isinstance(v, (int, float))}
+            except (json.JSONDecodeError, ValueError, TypeError):
+                sliders = {}
+
+        def _slider_phrase(key, label_word, low_word, high_word, extreme_word):
+            sv = sliders.get(key)
+            if sv is None or abs(sv - 100.0) < 10.0:
+                return ""
+            if sv <= 55:
+                return f"extremely {low_word} {label_word}"
+            if sv < 90:
+                return f"{low_word} {label_word}"
+            if sv >= 450:
+                return f"massively exaggerated {extreme_word} {label_word}"
+            if sv >= 260:
+                return f"extremely {extreme_word} {label_word}"
+            if sv >= 185:
+                return f"very {high_word} {label_word}"
+            return f"{high_word} {label_word}"
+
         traits = []
         if build_preset and build_preset != "Custom":
             traits.append(f"{build_preset.lower()} build")
+        bsv = sliders.get("build_preset")
+        if bsv is not None:
+            if bsv >= 450:
+                traits.append("extremely obese massively heavy body mass")
+            elif bsv >= 260:
+                traits.append("very obese heavy full-figured body")
+            elif bsv >= 185 and "obese" not in (build_preset or "").lower():
+                traits.append("obese heavy body")
+            elif bsv <= 45 and "slim" not in (build_preset or "").lower():
+                traits.append("extremely slender ultra-lean body")
+
         if height and height != "Auto":
             traits.append(f"{height} tall")
-        for label, val in [
-            ("shoulders", shoulders),
-            ("waist", waist),
-            ("hips", hips),
-            ("thighs", thighs),
-            (chest_label, bust),
-            ("stomach", stomach),
-            ("glutes", glutes),
-            ("arms", arms),
-            ("calves", calves),
+        for key, label, val, lo_w, hi_w, ex_w in [
+            ("shoulders", "shoulders", shoulders, "narrow", "broad", "broad heavy"),
+            ("waist", "waist", waist, "slim", "thick wide", "thick heavy"),
+            ("hips", "hips", hips, "narrow", "wide heavy", "wide voluptuous"),
+            ("thighs", "thighs", thighs, "slender", "thick heavy", "thick massive"),
+            ("bust", chest_label, bust, "small", "full heavy", "large full"),
+            ("stomach", "stomach", stomach, "flat taut", "soft rounded", "large heavy protruding"),
+            ("glutes", "glutes", glutes, "slim flat", "full heavy", "large full"),
+            ("arms", "arms", arms, "slender", "thick heavy", "thick massive"),
+            ("calves", "calves", calves, "slim", "thick heavy", "thick massive"),
         ]:
-            if val and val != "Auto":
+            sp = _slider_phrase(key, label, lo_w, hi_w, ex_w)
+            if sp:
+                traits.append(sp)
+            elif val and val != "Auto":
                 traits.append(f"{val.lower()} {label}")
 
         ref_token = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if model_preset == "MiniMax H3" else "Image 1")
@@ -282,6 +325,7 @@ class CharacterStudioBodyBuilder:
                 "arms": arms,
                 "calves": calves,
             },
+            "sliders": sliders,
             "outfit": outfit.strip(),
             "notes": notes.strip(),
             "body_notes": body_notes.strip(),

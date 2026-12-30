@@ -1222,36 +1222,42 @@ app.registerExtension({
           label: "HEIGHT",
           side: "left",
           options: ["Auto", '5\'0" (152 cm)', '5\'2" (157 cm)', '5\'4" (163 cm)', '5\'6" (168 cm)', '5\'8" (173 cm)', '5\'10" (178 cm)', '6\'0" (183 cm)'],
+          presets: { Auto: 100, '5\'0" (152 cm)': 50, '5\'2" (157 cm)': 65, '5\'4" (163 cm)': 80, '5\'6" (168 cm)': 100, '5\'8" (173 cm)': 120, '5\'10" (178 cm)': 140, '6\'0" (183 cm)': 165 },
           anchor3d: [-0.04, 0.06, 0.05],
         },
         build_preset: {
           label: "BUILD",
           side: "left",
-          options: ["Fit-curvy", "Slim", "Athletic / Fit", "Curvy / Hourglass", "Soft / Average", "Muscular", "Petite", "Tall & Slender", "Custom"],
+          options: ["Fit-curvy", "Slim", "Athletic / Fit", "Curvy / Hourglass", "Soft / Average", "Plus-size / Full", "Obese / Heavy", "Muscular", "Petite", "Tall & Slender", "Custom"],
+          presets: { Petite: 55, "Tall & Slender": 65, Slim: 70, "Fit-curvy": 110, "Athletic / Fit": 120, "Soft / Average": 135, "Curvy / Hourglass": 145, Muscular: 160, "Plus-size / Full": 170, "Obese / Heavy": 200, Custom: 100 },
           anchor3d: [-0.11, 0.25, 0.05],
         },
         shoulders: {
           label: "SHOULDERS",
           side: "left",
           options: ["Auto", "Narrow", "Balanced", "Broad", "Very broad", "Athletic"],
+          presets: { Auto: 100, Narrow: 60, Balanced: 100, Athletic: 145, Broad: 170, "Very broad": 200 },
           anchor3d: [-0.17, 0.19, 0.01],
         },
         waist: {
           label: "WAIST",
           side: "left",
-          options: ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"],
+          options: ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft", "Thick / Heavy"],
+          presets: { Auto: 100, "Very slim": 45, Slim: 70, Defined: 85, Average: 130, Soft: 170, "Thick / Heavy": 200 },
           anchor3d: [-0.10, 0.41, 0.04],
         },
         hips: {
           label: "HIPS",
           side: "left",
-          options: ["Auto", "Narrow", "Balanced", "Wide", "Curvy"],
+          options: ["Auto", "Narrow", "Balanced", "Wide", "Curvy", "Very wide / Heavy"],
+          presets: { Auto: 100, Narrow: 60, Balanced: 100, Wide: 160, Curvy: 185, "Very wide / Heavy": 200 },
           anchor3d: [-0.14, 0.52, 0.02],
         },
         thighs: {
           label: "THIGHS",
           side: "left",
-          options: ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"],
+          options: ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick", "Heavy / Very thick"],
+          presets: { Auto: 100, Slender: 55, Toned: 120, Athletic: 140, Curvy: 165, Thick: 185, "Heavy / Very thick": 200 },
           anchor3d: [-0.09, 0.65, 0.04],
         },
         bust: {
@@ -1259,30 +1265,35 @@ app.registerExtension({
           manLabel: "CHEST",
           side: "right",
           options: ["Auto", "Small", "Medium", "Full", "Very full"],
+          presets: { Auto: 100, Small: 50, Medium: 115, Full: 160, "Very full": 200 },
           anchor3d: [0.08, 0.28, 0.09],
         },
         stomach: {
           label: "STOMACH",
           side: "right",
-          options: ["Auto", "Flat", "Toned", "Defined abs", "Soft"],
+          options: ["Auto", "Flat", "Toned", "Defined abs", "Soft", "Heavy / Prominent"],
+          presets: { Auto: 100, "Defined abs": 50, Flat: 65, Toned: 80, Soft: 165, "Heavy / Prominent": 200 },
           anchor3d: [0.04, 0.44, 0.08],
         },
         glutes: {
           label: "GLUTES",
           side: "right",
           options: ["Auto", "Slim", "Toned", "Sculpted", "Full"],
+          presets: { Auto: 100, Slim: 55, Toned: 125, Sculpted: 160, Full: 200 },
           anchor3d: [0.08, 0.54, -0.09],
         },
         arms: {
           label: "ARMS",
           side: "right",
           options: ["Auto", "Slender", "Toned", "Athletic", "Muscular", "Soft"],
+          presets: { Auto: 100, Slender: 55, Toned: 125, Soft: 155, Athletic: 165, Muscular: 200 },
           anchor3d: [0.21, 0.30, 0.0],
         },
         calves: {
           label: "CALVES",
           side: "right",
           options: ["Auto", "Slim", "Slender", "Toned", "Athletic", "Full", "Muscular"],
+          presets: { Auto: 100, Slim: 50, Slender: 60, Toned: 125, Athletic: 155, Full: 185, Muscular: 200 },
           anchor3d: [0.07, 0.83, -0.03],
         },
       };
@@ -1325,10 +1336,31 @@ app.registerExtension({
           "notes",
           "body_notes",
           "face_filename",
+          "body_sliders_json",
         ]);
 
         let facePreviewUrl = null;
         let openCalloutKey = null;
+        let bodySliders = {};
+        const initSliders = () => {
+          try {
+            const raw = findWidget(this, "body_sliders_json")?.value;
+            if (raw) bodySliders = JSON.parse(raw) || {};
+          } catch (_) {
+            bodySliders = {};
+          }
+          Object.entries(BODY_CALLOUTS).forEach(([k, cfg]) => {
+            if (typeof bodySliders[k] !== "number") {
+              const cur = String(findWidget(this, k)?.value || "Auto");
+              bodySliders[k] = cfg.presets?.[cur] ?? 100;
+            }
+          });
+        };
+        const persistSliders = () => {
+          const sw = findWidget(this, "body_sliders_json");
+          if (sw) sw.value = JSON.stringify(bodySliders);
+        };
+        initSliders();
         let yawDeg = 0;
         let pitchDeg = 6;
         let showSkin = false;
@@ -1532,7 +1564,9 @@ app.registerExtension({
           Object.entries(defaults).forEach(([k, v]) => {
             const w = findWidget(this, k);
             if (w) w.value = v;
+            bodySliders[k] = BODY_CALLOUTS[k]?.presets?.[v] ?? 100;
           });
+          persistSliders();
           yawDeg = 0;
           pitchDeg = 6;
           openCalloutKey = null;
@@ -1542,7 +1576,7 @@ app.registerExtension({
 
         const bodyStage = document.createElement("div");
         bodyStage.style.cssText =
-          "position:relative;height:408px;border:1px solid #153654;border-radius:8px;background:radial-gradient(circle at 50% 48%, #0e3252 0%, #091f36 62%, #061526 100%);overflow:visible;display:grid;grid-template-columns:96px 1fr 96px;gap:4px;padding:8px;box-sizing:border-box;";
+          "position:relative;height:426px;border:1px solid #153654;border-radius:8px;background:radial-gradient(circle at 50% 48%, #0e3252 0%, #091f36 62%, #061526 100%);overflow:visible;display:grid;grid-template-columns:126px 1fr 126px;gap:4px;padding:8px;box-sizing:border-box;";
         bodyStage.onclick = () => {
           if (openCalloutKey) {
             openCalloutKey = null;
@@ -1651,7 +1685,8 @@ app.registerExtension({
           angleBadge.textContent = `${normYaw}°`;
 
           const getVal = (k) => String(findWidget(this, k)?.value || "Auto");
-          const anchors = hm08View ? hm08View.render(getVal, isMan, yawDeg, pitchDeg, showSkin) : {};
+          const getSlider = (k) => (typeof bodySliders[k] === "number" ? bodySliders[k] : 100);
+          const anchors = hm08View ? hm08View.render(getVal, isMan, yawDeg, pitchDeg, showSkin, getSlider) : {};
           const stageRect = bodyStage.getBoundingClientRect();
           const canvasRect = wireCanvas.getBoundingClientRect();
 
@@ -1746,18 +1781,51 @@ app.registerExtension({
           Object.entries(BODY_CALLOUTS).forEach(([key, cfg]) => {
             const w = findWidget(this, key);
             const curVal = String(w?.value || "Auto");
+            const sVal = Math.round(typeof bodySliders[key] === "number" ? bodySliders[key] : (cfg.presets?.[curVal] ?? 100));
             const dispLabel = isMan && cfg.manLabel ? cfg.manLabel : cfg.label;
-            const isSet = curVal !== "Auto";
+            const isSet = curVal !== "Auto" || sVal !== 100;
 
             const card = document.createElement("div");
             card.style.cssText = `position:relative;background:rgba(15,17,24,0.94);border:1px solid ${
               isSet ? "#38bdf8" : "#262934"
-            };border-radius:6px;padding:4px 7px;cursor:pointer;box-sizing:border-box;`;
-            card.innerHTML = `<div style="font-size:7.5px;font-weight:700;color:${
-              isSet ? "#38bdf8" : "#64748b"
-            };letter-spacing:0.06em">${dispLabel}</div><div style="font-size:9.5px;font-weight:700;color:${
-              isSet ? "#f8fafc" : "#94a3b8"
-            };white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${curVal}</div>`;
+            };border-radius:6px;padding:4px 6px 5px;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;`;
+
+            const topRow = document.createElement("div");
+            topRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:4px;";
+            const lblEl = document.createElement("span");
+            lblEl.style.cssText = `font-size:7px;font-weight:700;color:${isSet ? "#38bdf8" : "#64748b"};letter-spacing:0.06em;`;
+            lblEl.textContent = dispLabel;
+            const numEl = document.createElement("span");
+            numEl.style.cssText = `font-size:8px;font-weight:700;color:${sVal >= 200 ? "#f97316" : isSet ? "#7dd3fc" : "#64748b"};font-variant-numeric:tabular-nums;`;
+            numEl.textContent = String(sVal);
+            topRow.append(lblEl, numEl);
+
+            const valEl = document.createElement("div");
+            valEl.style.cssText = `font-size:9px;font-weight:700;color:${isSet ? "#f8fafc" : "#94a3b8"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+            valEl.textContent = curVal;
+
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.min = "0";
+            slider.max = "1000";
+            slider.step = "5";
+            slider.value = String(sVal);
+            slider.title = `${dispLabel} scale (0–1000; 100 = normal, 200 = obese/heavy)`;
+            slider.style.cssText = "width:100%;height:10px;margin:1px 0 0;accent-color:#38bdf8;cursor:ew-resize;";
+            slider.onclick = (e) => e.stopPropagation();
+            slider.onpointerdown = (e) => e.stopPropagation();
+            slider.oninput = (e) => {
+              e.stopPropagation();
+              const nv = Number(slider.value);
+              bodySliders[key] = nv;
+              numEl.textContent = String(nv);
+              numEl.style.color = nv >= 200 ? "#f97316" : nv !== 100 ? "#7dd3fc" : "#64748b";
+              card.style.borderColor = nv !== 100 || curVal !== "Auto" ? "#38bdf8" : "#262934";
+              persistSliders();
+              renderWireAndLines();
+            };
+
+            card.append(topRow, valEl, slider);
 
             card.onclick = (e) => {
               e.stopPropagation();
@@ -1779,6 +1847,8 @@ app.registerExtension({
               sel.onclick = (e) => e.stopPropagation();
               sel.onchange = () => {
                 if (w) w.value = sel.value;
+                bodySliders[key] = cfg.presets?.[sel.value] ?? 100;
+                persistSliders();
                 openCalloutKey = null;
                 renderBody();
               };
@@ -1860,19 +1930,20 @@ app.registerExtension({
         };
 
         this._csSyncBodyFromWidgets = () => {
-          nameInput.value = findWidget(this, "character_name")?.value || "";
-          outfitIn.value = findWidget(this, "outfit")?.value || "";
-          notesIn.value = findWidget(this, "notes")?.value || "";
-          bodyNotesArea.value = findWidget(this, "body_notes")?.value || "";
+          nameInput.value = findWidget(this, "character_name")?.value ?? "";
+          outfitIn.value = findWidget(this, "outfit")?.value ?? "";
+          notesIn.value = findWidget(this, "notes")?.value ?? "";
+          bodyNotesArea.value = findWidget(this, "body_notes")?.value ?? "";
           const curPreset = findWidget(this, "model_preset")?.value;
           if (curPreset && MODEL_PRESETS[curPreset]) modelSelect.value = curPreset;
+          initSliders();
           renderBody();
           setTimeout(() => syncClipTypeForGraph(modelSelect.value), 0);
         };
 
         renderBody();
         this.addDOMWidget("body_studio_ui", "div", root, { serialize: false });
-        this.setSize([Math.max(this.size[0], 1060), Math.max(this.size[1], 700)]);
+        this.setSize([Math.max(this.size[0], 1120), Math.max(this.size[1], 720)]);
         return res;
       };
 
