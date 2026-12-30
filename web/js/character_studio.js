@@ -31,6 +31,18 @@ const FRAME_PRESETS = [
 ];
 
 const MODEL_PRESETS = {
+  "Qwen-Image 2.1 (Local)": {
+    unet: "qwen_image_2.1_turbo_int8_convrot.safetensors",
+    clip: "qwen3vl_8b_int8_convrot.safetensors",
+    clipType: "qwen_image",
+    vae: "qwen_image_2.1_vae_bf16.safetensors",
+    steps: 8,
+    cfg: 1.0,
+    sampler: "euler",
+    scheduler: "simple",
+    latentChannels: "64 (Qwen-Image 2.1)",
+    latentMode: "qwen_image21 (Edit / Multi-Ref)",
+  },
   "Z-Image Turbo (Local)": {
     unet: "z_image_turbo_bf16.safetensors",
     clip: "qwen_3_4b.safetensors",
@@ -40,6 +52,7 @@ const MODEL_PRESETS = {
     cfg: 1.0,
     sampler: "res_multistep",
     scheduler: "simple",
+    latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "empty_latent",
   },
   "Krea 2 Raw (Local)": {
@@ -51,6 +64,7 @@ const MODEL_PRESETS = {
     cfg: 1.0,
     sampler: "euler",
     scheduler: "simple",
+    latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "empty_latent",
   },
   "MiniMax H3": {
@@ -62,6 +76,7 @@ const MODEL_PRESETS = {
     cfg: 3.5,
     sampler: "euler",
     scheduler: "simple",
+    latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "reference_latents (Edit Models)",
   },
   "FLUX.1 Kontext": {
@@ -73,6 +88,7 @@ const MODEL_PRESETS = {
     cfg: 1.0,
     sampler: "euler",
     scheduler: "simple",
+    latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "reference_latents (Edit Models)",
   },
   "Qwen-Image-Edit": {
@@ -84,6 +100,7 @@ const MODEL_PRESETS = {
     cfg: 2.5,
     sampler: "euler",
     scheduler: "simple",
+    latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "reference_latents (Edit Models)",
   },
 };
@@ -151,14 +168,17 @@ function syncClipTypeForGraph(presetName) {
   const hasKreaUnet = nodes.some(
     (n) => n.type === "UNETLoader" && /krea2/i.test(String(findWidget(n, "unet_name")?.value || ""))
   );
-  const targetClipType = hasKreaUnet ? "krea2" : cfg?.clipType;
+  const hasQwen21Unet = nodes.some(
+    (n) => n.type === "UNETLoader" && /qwen_image_2\.1/i.test(String(findWidget(n, "unet_name")?.value || ""))
+  );
+  const targetClipType = hasKreaUnet ? "krea2" : hasQwen21Unet ? "qwen_image" : cfg?.clipType;
   if (!targetClipType) return;
 
   let changed = false;
   for (const n of nodes) {
     if (n.type === "CLIPLoader") {
       const tw = findWidget(n, "type");
-      if (tw && tw.value !== targetClipType && (hasKreaUnet || resolvedPreset === "Krea 2 Raw (Local)")) {
+      if (tw && tw.value !== targetClipType && (hasKreaUnet || hasQwen21Unet || resolvedPreset === "Krea 2 Raw (Local)" || resolvedPreset === "Qwen-Image 2.1 (Local)")) {
         if (setWidgetValue(n, "type", targetClipType, { matchOptions: true })) {
           n.setDirtyCanvas?.(true, true);
           changed = true;
@@ -190,7 +210,8 @@ function applyModelPresetToGraph(presetName) {
       setWidgetValue(n, "sampler_name", cfg.sampler, { matchOptions: true });
       setWidgetValue(n, "scheduler", cfg.scheduler, { matchOptions: true });
     } else if (n.type === "CharacterStudioConditioning") {
-      setWidgetValue(n, "latent_mode", cfg.latentMode, { matchOptions: true });
+      if (cfg.latentChannels) setWidgetValue(n, "latent_channels", cfg.latentChannels, { matchOptions: true });
+      if (cfg.latentMode) setWidgetValue(n, "latent_mode", cfg.latentMode, { matchOptions: true });
     }
     n.setDirtyCanvas?.(true, true);
   }

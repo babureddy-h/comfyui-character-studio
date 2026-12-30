@@ -25,6 +25,7 @@ ATTRIBUTE_TAGS = [
 ]
 
 MODEL_PRESETS = [
+    "Qwen-Image 2.1 (Local)",
     "Z-Image Turbo (Local)",
     "Krea 2 Raw (Local)",
     "MiniMax H3",
@@ -57,7 +58,7 @@ class CharacterStudioFaceBuilder:
         return {
             "required": {
                 "character_name": ("STRING", {"default": "my_character"}),
-                "model_preset": (MODEL_PRESETS, {"default": "Z-Image Turbo (Local)"}),
+                "model_preset": (MODEL_PRESETS, {"default": "Qwen-Image 2.1 (Local)"}),
                 "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "1:1 Square (1024x1024)"}),
                 "similarity": ("INT", {"default": 85, "min": 10, "max": 100, "step": 5}),
                 "num_generations": ("INT", {"default": 1, "min": 1, "max": 8, "step": 1}),
@@ -194,9 +195,11 @@ class CharacterStudioFaceBuilder:
         import torch
 
         batch_tensors = []
+        seq_idx = 0
         for idx, img, tag in slots:
             if img is None:
                 continue
+            seq_idx += 1
             if primary_ref is None or tag == "Face":
                 primary_ref = img
 
@@ -216,9 +219,14 @@ class CharacterStudioFaceBuilder:
                 if "Face" in slot_tags:
                     primary_ref = img
                 for t in slot_tags:
-                    active_refs.append({"slot": idx, "tag": t})
+                    active_refs.append({"slot": idx, "seq": seq_idx, "tag": t})
                 joined = " and ".join(t.lower() for t in slot_tags)
-                ref_token = f"<Picture {idx}>" if model_preset == "MiniMax H3" else f"Image {idx}"
+                if model_preset == "Qwen-Image 2.1 (Local)":
+                    ref_token = f"<image{seq_idx}>"
+                elif model_preset == "MiniMax H3":
+                    ref_token = f"<Picture {seq_idx}>"
+                else:
+                    ref_token = f"Image {seq_idx}"
                 directives.append(f"take the exact {joined} from {ref_token}")
 
             if isinstance(img, torch.Tensor):

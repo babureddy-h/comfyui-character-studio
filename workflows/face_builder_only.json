@@ -1,6 +1,6 @@
 {
   "last_node_id": 9,
-  "last_link_id": 17,
+  "last_link_id": 18,
   "nodes": [
     {
       "id": 1,
@@ -27,13 +27,13 @@
         { "name": "batch_size", "type": "INT", "links": [5], "slot_index": 5 },
         { "name": "primary_face_ref", "type": "IMAGE", "links": [], "slot_index": 6 },
         { "name": "ref_batch", "type": "IMAGE", "links": [16], "slot_index": 7 },
-        { "name": "ref_count", "type": "INT", "links": [], "slot_index": 8 },
+        { "name": "ref_count", "type": "INT", "links": [18], "slot_index": 8 },
         { "name": "face_config_json", "type": "STRING", "links": [6], "slot_index": 9 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
       "widgets_values": [
         "my_character",
-        "Z-Image Turbo (Local)",
+        "Qwen-Image 2.1 (Local)",
         "1:1 Square (1024x1024)",
         70,
         1,
@@ -74,71 +74,54 @@
       "id": 2,
       "type": "UNETLoader",
       "pos": [40, 840],
-      "size": [270, 82],
+      "size": [290, 82],
       "flags": {},
       "order": 1,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "MODEL", "type": "MODEL", "links": [7], "slot_index": 0 }
-      ],
-      "properties": { "Node name for S&R": "UNETLoader" },
-      "widgets_values": ["", "default"]
-    },
-    {
-      "id": 3,
-      "type": "ModelSamplingAuraFlow",
-      "pos": [40, 950],
-      "size": [270, 58],
-      "flags": {},
-      "order": 2,
-      "mode": 0,
-      "inputs": [
-        { "name": "model", "type": "MODEL", "link": 7 }
-      ],
-      "outputs": [
         { "name": "MODEL", "type": "MODEL", "links": [8], "slot_index": 0 }
       ],
-      "properties": { "Node name for S&R": "ModelSamplingAuraFlow" },
-      "widgets_values": [3.0]
+      "properties": { "Node name for S&R": "UNETLoader" },
+      "widgets_values": ["qwen_image_2.1_turbo_int8_convrot.safetensors", "default"]
     },
     {
       "id": 4,
       "type": "CLIPLoader",
-      "pos": [340, 840],
-      "size": [270, 106],
+      "pos": [360, 840],
+      "size": [290, 106],
       "flags": {},
-      "order": 3,
+      "order": 2,
       "mode": 0,
       "inputs": [],
       "outputs": [
         { "name": "CLIP", "type": "CLIP", "links": [9], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "CLIPLoader" },
-      "widgets_values": ["", "lumina2", "default"]
+      "widgets_values": ["qwen3vl_8b_int8_convrot.safetensors", "qwen_image", "default"]
     },
     {
       "id": 5,
       "type": "VAELoader",
-      "pos": [340, 970],
-      "size": [270, 58],
+      "pos": [360, 970],
+      "size": [290, 58],
       "flags": {},
-      "order": 4,
+      "order": 3,
       "mode": 0,
       "inputs": [],
       "outputs": [
         { "name": "VAE", "type": "VAE", "links": [10, 17], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "VAELoader" },
-      "widgets_values": [""]
+      "widgets_values": ["qwen_image_2.1_vae_bf16.safetensors"]
     },
     {
       "id": 6,
       "type": "CharacterStudioConditioning",
-      "pos": [640, 840],
-      "size": [300, 240],
+      "pos": [680, 840],
+      "size": [320, 260],
       "flags": {},
-      "order": 5,
+      "order": 4,
       "mode": 0,
       "inputs": [
         { "name": "clip", "type": "CLIP", "link": 9 },
@@ -149,7 +132,8 @@
         { "name": "batch_size", "type": "INT", "link": 5 },
         { "name": "vae", "type": "VAE", "link": 17 },
         { "name": "ref_image", "type": "IMAGE", "link": null },
-        { "name": "ref_batch", "type": "IMAGE", "link": 16 }
+        { "name": "ref_batch", "type": "IMAGE", "link": 16 },
+        { "name": "ref_count", "type": "INT", "link": 18 }
       ],
       "outputs": [
         { "name": "positive", "type": "CONDITIONING", "links": [11], "slot_index": 0 },
@@ -157,15 +141,15 @@
         { "name": "latent", "type": "LATENT", "links": [13], "slot_index": 2 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioConditioning" },
-      "widgets_values": [1024, 1024, 1, "16 (SD3 / Flux / Z-Image)", "empty_latent"]
+      "widgets_values": [1024, 1024, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Edit / Multi-Ref)"]
     },
     {
       "id": 7,
       "type": "KSampler",
-      "pos": [970, 840],
+      "pos": [1030, 840],
       "size": [290, 262],
       "flags": {},
-      "order": 6,
+      "order": 5,
       "mode": 0,
       "inputs": [
         { "name": "model", "type": "MODEL", "link": 8 },
@@ -177,15 +161,15 @@
         { "name": "LATENT", "type": "LATENT", "links": [14], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "KSampler" },
-      "widgets_values": [101, "randomize", 9, 1.0, "res_multistep", "simple", 1.0]
+      "widgets_values": [101, "randomize", 8, 1.0, "euler", "simple", 1.0]
     },
     {
       "id": 8,
       "type": "VAEDecode",
-      "pos": [1290, 840],
+      "pos": [1350, 840],
       "size": [210, 46],
       "flags": {},
-      "order": 7,
+      "order": 6,
       "mode": 0,
       "inputs": [
         { "name": "samples", "type": "LATENT", "link": 14 },
@@ -204,8 +188,7 @@
     [4, 1, 3, 6, 4, "INT"],
     [5, 1, 5, 6, 5, "INT"],
     [6, 1, 9, 9, 1, "STRING"],
-    [7, 2, 0, 3, 0, "MODEL"],
-    [8, 3, 0, 7, 0, "MODEL"],
+    [8, 2, 0, 7, 0, "MODEL"],
     [9, 4, 0, 6, 0, "CLIP"],
     [10, 5, 0, 8, 1, "VAE"],
     [11, 6, 0, 7, 1, "CONDITIONING"],
@@ -214,18 +197,19 @@
     [14, 7, 0, 8, 0, "LATENT"],
     [15, 8, 0, 9, 0, "IMAGE"],
     [16, 1, 7, 6, 8, "IMAGE"],
-    [17, 5, 0, 6, 6, "VAE"]
+    [17, 5, 0, 6, 6, "VAE"],
+    [18, 1, 8, 6, 9, "INT"]
   ],
   "groups": [
     {
-      "title": "Face Builder & 01 RESULTS Gallery",
+      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference)",
       "bounding": [20, 20, 1450, 800],
       "color": "#3f4b8c",
       "font_size": 18
     },
     {
-      "title": "Model & Sampler Backend (pick your UNET, CLIP & VAE — auto-synced by Face Builder model selector)",
-      "bounding": [20, 800, 1500, 330],
+      "title": "Qwen-Image 2.1 Turbo Backend (auto-synced by Face Builder model selector)",
+      "bounding": [20, 800, 1560, 330],
       "color": "#2f4f4f",
       "font_size": 18
     }

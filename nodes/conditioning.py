@@ -1,13 +1,14 @@
+import math
 import torch
 
 
 class CharacterStudioConditioning:
     """
     All-in-one Conditioning & Latent helper node for Character Studio.
-    Encodes positive and negative prompts with the supplied CLIP and outputs
-    ready-to-sample CONDITIONING + LATENT tensors (supports both 16-channel
-    SD3/Flux/Z-Image latents and 4-channel SD1.5/SDXL latents, or VAE-encoded
-    reference latents for img2img edits).
+    Supports:
+    - Qwen-Image 2.1 multi-reference vision + reference_latents (64-ch latent)
+    - MiniMax H3 / FLUX Kontext / Qwen-Image-Edit reference_latents (16-ch)
+    - Standard empty_latent or encode_ref_image for T2I / img2img
     """
 
     @classmethod
@@ -17,16 +18,32 @@ class CharacterStudioConditioning:
                 "clip": ("CLIP",),
                 "positive_prompt": ("STRING", {"forceInput": True}),
                 "negative_prompt": ("STRING", {"forceInput": True}),
-                "width": ("INT", {"default": 896, "min": 64, "max": 4096, "step": 8}),
-                "height": ("INT", {"default": 1152, "min": 64, "max": 4096, "step": 8}),
+                "width": ("INT", {"default": 1024, "min": 64, "max": 4096, "step": 8}),
+                "height": ("INT", {"default": 1024, "min": 64, "max": 4096, "step": 8}),
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 16}),
-                "latent_channels": (["16 (SD3 / Flux / Z-Image)", "4 (SD1.5 / SDXL)"], {"default": "16 (SD3 / Flux / Z-Image)"}),
-                "latent_mode": (["empty_latent", "reference_latents (Edit Models)", "encode_ref_image"], {"default": "empty_latent"}),
+                "latent_channels": (
+                    [
+                        "64 (Qwen-Image 2.1)",
+                        "16 (SD3 / Flux / Z-Image)",
+                        "4 (SD1.5 / SDXL)",
+                    ],
+                    {"default": "64 (Qwen-Image 2.1)"},
+                ),
+                "latent_mode": (
+                    [
+                        "qwen_image21 (Edit / Multi-Ref)",
+                        "reference_latents (Edit Models)",
+                        "empty_latent",
+                        "encode_ref_image",
+                    ],
+                    {"default": "qwen_image21 (Edit / Multi-Ref)"},
+                ),
             },
             "optional": {
                 "vae": ("VAE",),
                 "ref_image": ("IMAGE",),
                 "ref_batch": ("IMAGE",),
+                "ref_count": ("INT", {"default": 0, "min": 0, "max": 16, "forceInput": True}),
             },
         }
 
@@ -35,8 +52,14 @@ class CharacterStudioConditioning:
     FUNCTION = "encode_all"
     CATEGORY = "Character Studio"
 
-    def _encode_text(self, clip, text: str):
-        tokens = clip.tokenize(text or "")
+    def _encode_text(self, clip, text: str, images_vl=None, keep_vision=True):
+        if images_vl:
+            tokens = clip.tokenize(text or "", images=images_vl, keep_vision=keep_vision, prevent_empty_text=True)
+        else:
+            try:
+                tokens = clip.tokenize(text or "", prevent_empty_text=True)
+            except TypeError:
+                tokens = clip.tokenize(text or "")
         if hasattr(clip, "encode_from_tokens_scheduled"):
             return clip.encode_from_tokens_scheduled(tokens)
         cond, pooled = clip.encode_from_tokens(tokens, return_pooled=True)
@@ -47,21 +70,51 @@ class CharacterStudioConditioning:
         clip,
         positive_prompt,
         negative_prompt,
-        width=896,
-        height=1152,
+        width=1024,
+        height=1024,
         batch_size=1,
-        latent_channels="16 (SD3 / Flux / Z-Image)",
-        latent_mode="empty_latent",
+        latent_channels="64 (Qwen-Image 2.1)",
+        latent_mode="qwen_image21 (Edit / Multi-Ref)",
         vae=None,
         ref_image=None,
         ref_batch=None,
+        ref_count=0,
     ):
-        pos = self._encode_text(clip, positive_prompt)
-        neg = self._encode_text(clip, negative_prompt)
+        has_refs = (ref_count > 0 or ref_image is not None) and (ref_batch is not None or ref_image is not None)
+        src = ref_batch if (ref_batch is not None and ref_count > 0) else (ref_image if ref_image is not None else None)
 
-        if latent_mode == "reference_latents (Edit Models)" and vae is not None:
-            src = ref_batch if ref_batch is not None else ref_image
-            if src is not None and src.shape[0] > 0:
+        if latent_mode == "qwen_image21 (Edit / Multi-Ref)" and src is not None and src.shape[0] > 0:
+            import comfy.utils
+            import node_helpers
+
+            images_vl = []
+            ref_latents = []
+            target_res = max(512, min(width, height))
+            for i in range(src.shape[0]):
+                img = src[i:i + 1]
+                samples = img.movedim(-1, 1)
+                ratio = samples.shape[3] / max(1, samples.shape[2])
+                rw = max(32, round(math.sqrt(target_res * target_res * ratio) / 32) * 32)
+                rh = max(32, round(math.sqrt(target_res * target_res / ratio) / 32) * 32)
+                s = comfy.utils.common_upscale(samples, rw, rh, "lanczos", "disabled").movedim(1, -1)
+                rgb = s[:, :, :, :3]
+                if s.shape[-1] > 3:
+                    rgb = rgb * s[:, :, :, 3:] + (1.0 - s[:, :, :, 3:])
+                images_vl.append(rgb)
+                if vae is not None:
+                    ref_latents.append(vae.encode(s))
+
+            keep_vision = len(ref_latents) == 0
+            pos = self._encode_text(clip, positive_prompt, images_vl=images_vl, keep_vision=keep_vision)
+            neg = self._encode_text(clip, negative_prompt, images_vl=images_vl, keep_vision=keep_vision)
+            if ref_latents:
+                pos = node_helpers.conditioning_set_values(pos, {"reference_latents": ref_latents}, append=True)
+                neg = node_helpers.conditioning_set_values(neg, {"reference_latents": ref_latents}, append=True)
+        else:
+            pos = self._encode_text(clip, positive_prompt)
+            neg = self._encode_text(clip, negative_prompt)
+
+            if latent_mode == "reference_latents (Edit Models)" and vae is not None and src is not None and src.shape[0] > 0:
                 try:
                     import node_helpers
                     ref_latents = [vae.encode(src[i:i + 1, :, :, :3]) for i in range(src.shape[0])]
@@ -75,6 +128,11 @@ class CharacterStudioConditioning:
             samples = vae.encode(pixels)
             if batch_size > 1:
                 samples = samples.repeat(batch_size, 1, 1, 1)
+            latent = {"samples": samples}
+        elif str(latent_channels).startswith("64"):
+            lh = max(4, (round(height / 32) * 32) // 16)
+            lw = max(4, (round(width / 32) * 32) // 16)
+            samples = torch.zeros((batch_size, 64, lh, lw), dtype=torch.float32)
             latent = {"samples": samples}
         else:
             channels = 16 if str(latent_channels).startswith("16") else 4
