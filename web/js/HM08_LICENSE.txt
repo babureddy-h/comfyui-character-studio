@@ -1,0 +1,15 @@
+MakeHuman HM08 Base Mesh & Morph Targets (hm08_body.bin)
+=======================================================
+The 3D human body quad mesh and anatomical morph targets bundled in
+`hm08_body.bin` are derived from the MakeHuman HM08 base mesh and target
+assets, which were explicitly released under Creative Commons Zero
+(CC0 1.0 Universal — Public Domain Dedication) in September 2020.
+
+Copyright holders at release to CC0:
+- Data Collection AB (https://www.datacollection.se)
+- Joel Palmius
+- Jonas Hauquier
+- Manuel Bastioni (original target author)
+
+Source: https://github.com/makehumancommunity/makehuman
+License: https://creativecommons.org/publicdomain/zero/1.0/

@@ -1,5 +1,6 @@
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
+import { HM08Viewport } from "./hm08_renderer.js";
 
 const ATTRIBUTE_TAGS = [
   "Face",
@@ -1298,309 +1299,6 @@ app.registerExtension({
         4: "FOUR RENDERS",
       };
 
-      function getBodyDeformParams(node, isMan) {
-        const val = (k) => String(findWidget(node, k)?.value || "Auto");
-        const heightMap = {
-          Auto: 1.0,
-          '5\'0" (152 cm)': 0.91,
-          '5\'2" (157 cm)': 0.94,
-          '5\'4" (163 cm)': 0.97,
-          '5\'6" (168 cm)': 1.0,
-          '5\'8" (173 cm)': 1.03,
-          '5\'10" (178 cm)': 1.06,
-          '6\'0" (183 cm)': 1.09,
-        };
-        const buildMap = {
-          Slim: 0.88,
-          Petite: 0.85,
-          "Tall & Slender": 0.90,
-          "Fit-curvy": 1.0,
-          "Athletic / Fit": 1.04,
-          "Curvy / Hourglass": 1.06,
-          "Soft / Average": 1.07,
-          Muscular: 1.14,
-          Custom: 1.0,
-        };
-        const shoulderMap = { Auto: isMan ? 1.16 : 0.96, Narrow: 0.84, Balanced: 1.0, Broad: 1.16, "Very broad": 1.28 };
-        const waistMap = { Auto: isMan ? 1.02 : 0.88, "Very slim": 0.72, Slim: 0.82, Defined: 0.92, Average: 1.05, Soft: 1.18 };
-        const hipsMap = { Auto: isMan ? 0.90 : 1.06, Narrow: 0.84, Balanced: 0.96, Wide: 1.14, Curvy: 1.24 };
-        const thighMap = { Auto: 1.0, Slender: 0.82, Toned: 0.94, Athletic: 1.05, Curvy: 1.16, Thick: 1.26 };
-        const bustMap = { Auto: 1.0, Small: 0.65, Medium: 1.0, Full: 1.28, "Very full": 1.52 };
-        const stomachMap = { Auto: 0.0, Flat: -0.01, Toned: 0.0, "Defined abs": 0.008, Soft: 0.036 };
-        const gluteMap = { Auto: isMan ? 0.84 : 1.05, Slim: 0.76, Toned: 0.95, Sculpted: 1.12, Full: 1.32 };
-        const armMap = { Auto: isMan ? 1.10 : 0.94, Slender: 0.80, Toned: 0.95, Athletic: 1.10, Muscular: 1.28 };
-        const calfMap = { Auto: isMan ? 1.06 : 0.96, Slim: 0.82, Toned: 0.96, Athletic: 1.10, Muscular: 1.26 };
-
-        const b = buildMap[val("build_preset")] ?? 1.0;
-        return {
-          isMan,
-          heightScale: heightMap[val("height")] ?? 1.0,
-          buildScale: b,
-          shoulders: (shoulderMap[val("shoulders")] ?? 1.0) * (0.94 + 0.06 * b),
-          waist: (waistMap[val("waist")] ?? 0.94) * (0.85 + 0.15 * b),
-          hips: (hipsMap[val("hips")] ?? 1.0) * (0.88 + 0.12 * b),
-          thighs: (thighMap[val("thighs")] ?? 1.0) * (0.86 + 0.14 * b),
-          bust: bustMap[val("bust")] ?? 1.0,
-          stomach: stomachMap[val("stomach")] ?? 0.0,
-          glutes: (gluteMap[val("glutes")] ?? 1.0) * (0.90 + 0.10 * b),
-          arms: (armMap[val("arms")] ?? 1.0) * (0.85 + 0.15 * b),
-          calves: (calfMap[val("calves")] ?? 1.0) * (0.86 + 0.14 * b),
-        };
-      }
-
-      function renderWireframeHuman3D(canvas, p, yawDeg, pitchDeg, callouts) {
-        const rect = canvas.getBoundingClientRect();
-        const cw = Math.max(180, Math.round(rect.width || 240));
-        const ch = Math.max(260, Math.round(rect.height || 340));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
-          canvas.width = cw * dpr;
-          canvas.height = ch * dpr;
-        }
-        const ctx = canvas.getContext("2d");
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, cw, ch);
-
-        const yaw = (yawDeg * Math.PI) / 180;
-        const pitch = (pitchDeg * Math.PI) / 180;
-        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-
-        const baseScale = Math.min(cw * 1.42, ch * 0.87) * p.heightScale;
-        const cx = cw * 0.5;
-        const cy = ch * 0.505;
-        const fov = 3.2;
-
-        const proj = (x, y, z) => {
-          const y0 = y - 0.5;
-          const x1 = x * cosY + z * sinY;
-          const z1 = -x * sinY + z * cosY;
-          const y2 = y0 * cosP - z1 * sinP;
-          const z2 = y0 * sinP + z1 * cosP;
-          const k = fov / (fov - z2);
-          return {
-            x: cx + x1 * baseScale * k,
-            y: cy + y2 * baseScale * k,
-            z: z2,
-          };
-        };
-
-        const smooth = (t) => {
-          const c = Math.max(0, Math.min(1, t));
-          return c * c * (3 - 2 * c);
-        };
-        const gauss = (v, center, width) => Math.exp(-Math.pow((v - center) / width, 2));
-
-        const drawTube = (rings, segs, closedEnds = false) => {
-          const projected = rings.map((ring) => ring.map((pt) => proj(pt[0], pt[1], pt[2])));
-          for (let r = 0; r < projected.length; r++) {
-            const ring = projected[r];
-            for (let i = 0; i < segs; i++) {
-              const a = ring[i];
-              const b = ring[(i + 1) % segs];
-              const depth = (a.z + b.z) * 0.5;
-              const alpha = Math.max(0.14, Math.min(0.82, 0.42 + depth * 1.65));
-              ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
-              ctx.lineWidth = depth > 0.02 ? 1.05 : 0.72;
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
-          }
-          for (let i = 0; i < segs; i++) {
-            for (let r = 0; r < projected.length - 1; r++) {
-              const a = projected[r][i];
-              const b = projected[r + 1][i];
-              const depth = (a.z + b.z) * 0.5;
-              const alpha = Math.max(0.12, Math.min(0.76, 0.36 + depth * 1.55));
-              ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
-              ctx.lineWidth = depth > 0.02 ? 0.95 : 0.65;
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
-          }
-          if (closedEnds && projected.length > 0) {
-            const topRing = projected[0];
-            for (let i = 0; i < segs; i += 2) {
-              const opp = topRing[(i + segs / 2) % segs];
-              ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-              ctx.lineWidth = 0.7;
-              ctx.beginPath();
-              ctx.moveTo(topRing[i].x, topRing[i].y);
-              ctx.lineTo(opp.x, opp.y);
-              ctx.stroke();
-            }
-          }
-        };
-
-        // 1. Head + Neck + Torso
-        const bodySegs = 22;
-        const bodyY = [
-          0.018, 0.032, 0.052, 0.075, 0.098, 0.118, 0.132, 0.152,
-          0.175, 0.205, 0.240, 0.275, 0.312, 0.352, 0.392, 0.430,
-          0.468, 0.504, 0.534, 0.560,
-        ];
-        const torsoRings = bodyY.map((y) => {
-          const ring = [];
-          for (let i = 0; i < bodySegs; i++) {
-            const ang = (i / bodySegs) * Math.PI * 2;
-            const c = Math.cos(ang);
-            const s = Math.sin(ang);
-
-            let rx = 0.05;
-            let rz = 0.05;
-            let zOff = 0.0;
-
-            if (y < 0.125) {
-              const ht = (y - 0.068) / 0.055;
-              const oval = Math.sqrt(Math.max(0.12, 1 - ht * ht * 0.92));
-              const jawTaper = y > 0.082 ? 1 - smooth((y - 0.082) / 0.04) * (p.isMan ? 0.22 : 0.35) : 1;
-              rx = (p.isMan ? 0.062 : 0.056) * oval * jawTaper;
-              rz = (p.isMan ? 0.070 : 0.064) * oval;
-              if (s > 0.5 && y > 0.06 && y < 0.105) rz += 0.010;
-            } else if (y < 0.165) {
-              rx = p.isMan ? 0.044 : 0.036;
-              rz = p.isMan ? 0.046 : 0.038;
-            } else {
-              const shW = (p.isMan ? 0.175 : 0.145) * p.shoulders;
-              const chW = (p.isMan ? 0.142 : 0.122) * (0.65 + 0.35 * p.shoulders);
-              const waW = (p.isMan ? 0.114 : 0.092) * p.waist;
-              const hiW = (p.isMan ? 0.124 : 0.146) * p.hips;
-
-              if (y < 0.24) {
-                const t = smooth((y - 0.165) / 0.075);
-                rx = 0.045 + (shW - 0.045) * t;
-                rz = 0.045 + (0.068 - 0.045) * t;
-              } else if (y < 0.395) {
-                const t = smooth((y - 0.24) / 0.155);
-                rx = shW * (1 - t * 0.18) * (1 - t) + waW * t;
-                if (y < 0.31) rx = Math.max(rx, chW * (1 - 0.15 * t));
-                rz = 0.068 + (0.058 * p.waist - 0.068) * t;
-              } else {
-                const t = smooth((y - 0.395) / 0.165);
-                rx = waW + (hiW - waW) * t;
-                rz = 0.058 * p.waist + (0.072 * (0.7 + 0.3 * p.hips) - 0.058 * p.waist) * t;
-              }
-
-              if (s > 0.12) {
-                if (!p.isMan) {
-                  const bustY = gauss(y, 0.275, 0.045);
-                  const twin = Math.pow(Math.abs(c), 0.7) * 0.55 + 0.45 * (1 - Math.abs(c));
-                  const cleft = 1 - 0.38 * Math.exp(-Math.pow(c / 0.22, 2));
-                  zOff += s * bustY * cleft * twin * 0.052 * p.bust;
-                } else {
-                  const pecY = gauss(y, 0.260, 0.048);
-                  zOff += s * pecY * 0.030 * p.bust;
-                }
-              }
-
-              if (s > 0.2) {
-                const stomY = gauss(y, 0.435, 0.052);
-                zOff += s * stomY * p.stomach;
-              }
-
-              if (s < -0.15) {
-                const gluteY = gauss(y, 0.528, 0.048);
-                const cleft = 1 - 0.28 * Math.exp(-Math.pow(c / 0.24, 2));
-                zOff += s * gluteY * cleft * (p.isMan ? 0.032 : 0.048) * p.glutes;
-              }
-
-              if (y > 0.535) {
-                const pt = smooth((y - 0.535) / 0.03);
-                rx *= 1 - pt * 0.22;
-                rz *= 1 - pt * 0.25;
-              }
-            }
-
-            ring.push([rx * c, y, rz * s + zOff]);
-          }
-          return ring;
-        });
-        drawTube(torsoRings, bodySegs, true);
-
-        // 2. Left & Right Legs
-        const legSegs = 12;
-        const legY = [0.535, 0.575, 0.625, 0.675, 0.725, 0.765, 0.805, 0.855, 0.905, 0.955, 0.988];
-        [-1, 1].forEach((side) => {
-          const legRings = legY.map((y) => {
-            const hipCenterX = side * (p.isMan ? 0.070 : 0.078) * (0.7 + 0.3 * p.hips);
-            const ankleCenterX = side * 0.068;
-            const tLeg = smooth((y - 0.535) / 0.453);
-            const cxLeg = hipCenterX + (ankleCenterX - hipCenterX) * tLeg;
-
-            let r = 0.048;
-            let zShift = 0.0;
-            if (y < 0.735) {
-              const tt = smooth((y - 0.535) / 0.20);
-              const topR = (p.isMan ? 0.060 : 0.066) * p.thighs;
-              const kneeR = 0.038 * (0.85 + 0.15 * p.thighs);
-              r = topR + (kneeR - topR) * tt;
-            } else if (y < 0.775) {
-              r = 0.038;
-            } else if (y < 0.96) {
-              const calfCurve = gauss(y, 0.825, 0.055);
-              r = (0.024 + calfCurve * 0.022 * p.calves) * (y > 0.93 ? 0.82 : 1.0);
-              zShift = -calfCurve * 0.012 * p.calves;
-            } else {
-              r = 0.026;
-              zShift = 0.026;
-            }
-
-            const ring = [];
-            for (let i = 0; i < legSegs; i++) {
-              const ang = (i / legSegs) * Math.PI * 2;
-              const rz = y > 0.965 ? r * 1.9 : r * 1.04;
-              ring.push([cxLeg + r * Math.cos(ang), y, zShift + rz * Math.sin(ang)]);
-            }
-            return ring;
-          });
-          drawTube(legRings, legSegs, false);
-        });
-
-        // 3. Left & Right Arms
-        const armSegs = 10;
-        const armT = [0.0, 0.14, 0.30, 0.48, 0.66, 0.84, 1.0];
-        const shX = (p.isMan ? 0.168 : 0.140) * p.shoulders;
-        [-1, 1].forEach((side) => {
-          const armRings = armT.map((t) => {
-            const y = 0.188 + t * 0.345;
-            const elbowOut = Math.sin(t * Math.PI) * 0.022;
-            const cxArm = side * (shX + t * 0.055 + elbowOut);
-            const czArm = -0.01 + Math.sin(t * Math.PI) * 0.012;
-            const bicep = gauss(t, 0.28, 0.20) * 0.011;
-            const forearm = gauss(t, 0.65, 0.18) * 0.007;
-            const r = (t > 0.88 ? 0.020 : 0.024 + bicep + forearm) * p.arms;
-
-            const ring = [];
-            for (let i = 0; i < armSegs; i++) {
-              const ang = (i / armSegs) * Math.PI * 2;
-              ring.push([cxArm + r * Math.cos(ang), y, czArm + r * 1.05 * Math.sin(ang)]);
-            }
-            return ring;
-          });
-          drawTube(armRings, armSegs, false);
-        });
-
-        const projectedAnchors = {};
-        Object.entries(callouts).forEach(([k, cfg]) => {
-          const [ax, ay, az] = cfg.anchor3d;
-          let sx = ax;
-          let sz = az;
-          if (k === "shoulders") sx = ax * p.shoulders;
-          if (k === "waist") sx = ax * p.waist;
-          if (k === "hips") sx = ax * p.hips;
-          if (k === "thighs") sx = ax * p.thighs;
-          if (k === "arms") sx = (p.isMan ? 0.22 : 0.19) * p.shoulders;
-          if (k === "glutes") sz = az * p.glutes;
-          if (k === "bust") sz = az * (0.7 + 0.3 * p.bust);
-          projectedAnchors[k] = proj(sx, ay, sz);
-        });
-        return projectedAnchors;
-      }
-
       const onNodeCreated = nodeType.prototype.onNodeCreated;
       nodeType.prototype.onNodeCreated = function () {
         const res = onNodeCreated?.apply(this, arguments);
@@ -1825,7 +1523,7 @@ app.registerExtension({
 
         const bodyStage = document.createElement("div");
         bodyStage.style.cssText =
-          "position:relative;height:408px;border:1px solid #222634;border-radius:8px;background:radial-gradient(circle at 50% 48%, rgba(56,189,248,0.12), rgba(10,12,18,0.98) 72%), radial-gradient(#1f2636 1px, transparent 1px);background-size:100% 100%, 14px 14px;overflow:visible;display:grid;grid-template-columns:96px 1fr 96px;gap:4px;padding:8px;box-sizing:border-box;";
+          "position:relative;height:408px;border:1px solid #153654;border-radius:8px;background:radial-gradient(circle at 50% 48%, #0e3252 0%, #091f36 62%, #061526 100%);overflow:visible;display:grid;grid-template-columns:96px 1fr 96px;gap:4px;padding:8px;box-sizing:border-box;";
         bodyStage.onclick = () => {
           if (openCalloutKey) {
             openCalloutKey = null;
@@ -1926,14 +1624,15 @@ app.registerExtension({
         root.append(topbar, main3);
 
         let cardRefs = {};
+        let hm08View = null;
 
         const renderWireAndLines = () => {
           const isMan = (findWidget(this, "gender")?.value || "WOMAN") === "MAN";
-          const deform = getBodyDeformParams(this, isMan);
           const normYaw = ((Math.round(yawDeg) % 360) + 360) % 360;
           angleBadge.textContent = `${normYaw}°`;
 
-          const anchors = renderWireframeHuman3D(wireCanvas, deform, yawDeg, pitchDeg, BODY_CALLOUTS);
+          const getVal = (k) => String(findWidget(this, k)?.value || "Auto");
+          const anchors = hm08View ? hm08View.render(getVal, isMan, yawDeg, pitchDeg) : {};
           const stageRect = bodyStage.getBoundingClientRect();
           const canvasRect = wireCanvas.getBoundingClientRect();
 
@@ -1971,6 +1670,10 @@ app.registerExtension({
             });
           }
         };
+
+        hm08View = new HM08Viewport(wireCanvas, () => {
+          requestAnimationFrame(renderWireAndLines);
+        });
 
         wireCanvas.addEventListener("pointerdown", (e) => {
           e.stopPropagation();
