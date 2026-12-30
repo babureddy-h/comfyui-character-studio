@@ -99,7 +99,7 @@ Character Studio handles the **UI, standalone multi-reference uploads, multi-tag
 ## Starter Workflows
 
 - [`workflows/character_studio_pipeline.json`](workflows/character_studio_pipeline.json) — Full standalone pipeline (Face Builder, Reference Tensor Router, Conditioning & Latent, Body Builder, Character Sheet, and `01 RESULTS` Gallery).
-- [`workflows/face_builder_only.json`](workflows/face_builder_only.json) — Minimal single-node workflow containing only the standalone **Face Builder** (`CharacterStudioFaceBuilder`).
+- [`workflows/face_builder_only.json`](workflows/face_builder_only.json) — Focused **Face Builder + `01 RESULTS` Gallery** workflow (wired straight through `Conditioning & Latent` → `KSampler` → `VAEDecode` → Gallery, without Body Builder or Character Sheet).
 
 ---
 

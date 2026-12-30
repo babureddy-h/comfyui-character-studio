@@ -5,8 +5,9 @@ class CharacterStudioConditioning:
     """
     All-in-one Conditioning & Latent helper node for Character Studio.
     Encodes positive and negative prompts with the supplied CLIP and outputs
-    ready-to-sample CONDITIONING + LATENT tensors (either empty latent at
-    target width/height, or VAE-encoded reference latent for img2img edits).
+    ready-to-sample CONDITIONING + LATENT tensors (supports both 16-channel
+    SD3/Flux/Z-Image latents and 4-channel SD1.5/SDXL latents, or VAE-encoded
+    reference latents for img2img edits).
     """
 
     @classmethod
@@ -19,6 +20,7 @@ class CharacterStudioConditioning:
                 "width": ("INT", {"default": 896, "min": 64, "max": 4096, "step": 8}),
                 "height": ("INT", {"default": 1152, "min": 64, "max": 4096, "step": 8}),
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 16}),
+                "latent_channels": (["16 (SD3 / Flux / Z-Image)", "4 (SD1.5 / SDXL)"], {"default": "16 (SD3 / Flux / Z-Image)"}),
                 "latent_mode": (["empty_latent", "encode_ref_image"], {"default": "empty_latent"}),
             },
             "optional": {
@@ -47,6 +49,7 @@ class CharacterStudioConditioning:
         width=896,
         height=1152,
         batch_size=1,
+        latent_channels="16 (SD3 / Flux / Z-Image)",
         latent_mode="empty_latent",
         vae=None,
         ref_image=None,
@@ -61,9 +64,10 @@ class CharacterStudioConditioning:
                 samples = samples.repeat(batch_size, 1, 1, 1)
             latent = {"samples": samples}
         else:
+            channels = 16 if str(latent_channels).startswith("16") else 4
             latent_h = max(8, height // 8)
             latent_w = max(8, width // 8)
-            samples = torch.zeros((batch_size, 4, latent_h, latent_w), dtype=torch.float32)
+            samples = torch.zeros((batch_size, channels, latent_h, latent_w), dtype=torch.float32)
             latent = {"samples": samples}
 
         return (pos, neg, latent)
