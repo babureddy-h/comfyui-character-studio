@@ -120,6 +120,7 @@ Restart ComfyUI. All six nodes appear under **Add Node → Character Studio**.
 
 - [`workflows/character_studio_pipeline.json`](workflows/character_studio_pipeline.json) — Full standalone pipeline (Face Builder, Reference Tensor Router, Conditioning & Latent, Body Builder, Character Sheet, and `01 RESULTS` Gallery).
 - [`workflows/face_builder_only.json`](workflows/face_builder_only.json) — Focused **Face Builder + `01 RESULTS` Gallery** workflow (wired straight through `Conditioning & Latent` → `KSampler` → `VAEDecode` → Gallery, without Body Builder or Character Sheet).
+- [`workflows/body_builder_only.json`](workflows/body_builder_only.json) — Focused **Body Builder (`04 BODY` silhouette) + `01 RESULTS` Gallery** workflow (wired straight through `Qwen-Image 2.1` → `KSampler` → `VAEDecode` → Gallery).
 
 ---
 

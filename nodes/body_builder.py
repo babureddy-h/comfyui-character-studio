@@ -1,18 +1,25 @@
 import json
+import os
 
-BUILD_PRESETS = [
-    "Custom",
-    "Slim",
-    "Athletic / Fit",
-    "Fit Curvy",
-    "Curvy / Hourglass",
-    "Soft / Average",
-    "Muscular",
-    "Petite",
-    "Tall & Slender",
+MODEL_PRESETS = [
+    "Qwen-Image 2.1 (Local)",
+    "Z-Image Turbo (Local)",
+    "Krea 2 Raw (Local)",
+    "MiniMax H3",
+    "FLUX.1 Kontext",
+    "Qwen-Image-Edit",
 ]
 
+BODY_ASPECT_RATIOS = {
+    "9:16 Vertical (768x1344)": (768, 1344),
+    "3:4 Portrait (896x1152)": (896, 1152),
+}
+
+GENDERS = ["WOMAN", "MAN"]
+MODES = ["CREATE", "EDIT"]
+
 HEIGHT_OPTIONS = [
+    "Auto",
     "5'0\" (152 cm)",
     "5'2\" (157 cm)",
     "5'4\" (163 cm)",
@@ -22,119 +29,227 @@ HEIGHT_OPTIONS = [
     "6'0\" (183 cm)",
 ]
 
-REGION_DESCRIPTIONS = {
-    "shoulders": ["narrow", "balanced", "broad", "athletic"],
-    "bust": ["small", "medium", "full", "very full"],
-    "waist": ["very slim", "slim", "defined", "average", "soft"],
-    "hips": ["narrow", "balanced", "wide", "curvy"],
-    "glutes": ["slim", "toned", "sculpted", "full"],
-    "legs": ["slender", "toned", "athletic", "curvy", "long & lean"],
-}
+BUILD_PRESETS = [
+    "Fit-curvy",
+    "Slim",
+    "Athletic / Fit",
+    "Curvy / Hourglass",
+    "Soft / Average",
+    "Muscular",
+    "Petite",
+    "Tall & Slender",
+    "Custom",
+]
+
+WAIST_OPTIONS = ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"]
+HIPS_OPTIONS = ["Auto", "Narrow", "Balanced", "Wide", "Curvy"]
+THIGHS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"]
+BUST_OPTIONS = ["Auto", "Small", "Medium", "Full", "Very full"]
+STOMACH_OPTIONS = ["Auto", "Flat", "Toned", "Defined abs", "Soft"]
+GLUTES_OPTIONS = ["Auto", "Slim", "Toned", "Sculpted", "Full"]
 
 
 class CharacterStudioBodyBuilder:
     """
-    Interactive Body Builder node paired with a clickable SVG silhouette widget
-    in the ComfyUI frontend. Users click regions (shoulders, bust, waist, hips,
-    glutes, legs) directly on the silhouette to set proportions and combine them
-    with a locked face config JSON from Face Builder.
+    Standalone 3-column Studio Body Builder node matching the GhostAI Body Builder UI:
+    - Top bar: Character Name, WOMAN/MAN toggle, CREATE/EDIT toggle, Model Preset
+    - Left col: 01 CHARACTER standalone face upload/replace, 02 OUTFIT, 03 NOTES
+    - Center col: 04 BODY glowing silhouette with 8 anatomical callouts + body notes
+    - Right col: 05 FRAME (9:16 / 3:4), 06 GENERATIONS (1-4), RUN
+    Outputs prompts, dimensions, batch_size, face reference tensor, and config JSON.
     """
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "build_preset": (BUILD_PRESETS, {"default": "Fit Curvy"}),
-                "height": (HEIGHT_OPTIONS, {"default": "5'6\" (168 cm)"}),
-                "shoulders": (REGION_DESCRIPTIONS["shoulders"], {"default": "balanced"}),
-                "bust": (REGION_DESCRIPTIONS["bust"], {"default": "medium"}),
-                "waist": (REGION_DESCRIPTIONS["waist"], {"default": "slim"}),
-                "hips": (REGION_DESCRIPTIONS["hips"], {"default": "curvy"}),
-                "glutes": (REGION_DESCRIPTIONS["glutes"], {"default": "sculpted"}),
-                "legs": (REGION_DESCRIPTIONS["legs"], {"default": "toned"}),
-                "targeted_edit": (
+                "character_name": ("STRING", {"default": "my_character"}),
+                "gender": (GENDERS, {"default": "WOMAN"}),
+                "mode": (MODES, {"default": "CREATE"}),
+                "model_preset": (MODEL_PRESETS, {"default": "Qwen-Image 2.1 (Local)"}),
+                "aspect_ratio": (list(BODY_ASPECT_RATIOS.keys()), {"default": "9:16 Vertical (768x1344)"}),
+                "num_generations": ("INT", {"default": 1, "min": 1, "max": 4, "step": 1}),
+                "height": (HEIGHT_OPTIONS, {"default": "Auto"}),
+                "build_preset": (BUILD_PRESETS, {"default": "Fit-curvy"}),
+                "waist": (WAIST_OPTIONS, {"default": "Auto"}),
+                "hips": (HIPS_OPTIONS, {"default": "Wide"}),
+                "thighs": (THIGHS_OPTIONS, {"default": "Auto"}),
+                "bust": (BUST_OPTIONS, {"default": "Auto"}),
+                "stomach": (STOMACH_OPTIONS, {"default": "Auto"}),
+                "glutes": (GLUTES_OPTIONS, {"default": "Auto"}),
+                "outfit": (
                     "STRING",
-                    {
-                        "default": "",
-                        "multiline": True,
-                        "placeholder": "Optional targeted body edit (e.g. visible collarbones, relaxed posture)",
-                    },
+                    {"default": "a simple matching black cotton bra and underwear", "multiline": False},
                 ),
+                "notes": ("STRING", {"default": "", "multiline": False}),
+                "body_notes": ("STRING", {"default": "", "multiline": True}),
+                "face_filename": ("STRING", {"default": "", "multiline": False}),
             },
             "optional": {
                 "face_config_json": ("STRING", {"forceInput": True}),
                 "face_image": ("IMAGE",),
-                "body_regions_json": ("STRING", {"default": "{}"}),
             },
         }
 
-    RETURN_TYPES = ("STRING", "STRING", "STRING")
-    RETURN_NAMES = ("body_prompt", "combined_prompt", "body_config_json")
+    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "INT", "IMAGE", "INT", "STRING")
+    RETURN_NAMES = (
+        "body_prompt",
+        "negative_prompt",
+        "width",
+        "height",
+        "batch_size",
+        "face_ref_out",
+        "ref_count",
+        "body_config_json",
+    )
     FUNCTION = "build_body"
     CATEGORY = "Character Studio"
 
+    def _load_input_image(self, fname: str):
+        if not fname:
+            return None
+        import numpy as np
+        import torch
+        from PIL import Image, ImageOps
+
+        try:
+            import folder_paths
+            base_dir = folder_paths.get_input_directory()
+        except ImportError:
+            base_dir = os.path.join(os.getcwd(), "input")
+        path = os.path.join(base_dir, fname)
+        if not os.path.isfile(path):
+            return None
+        pil = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+        arr = np.asarray(pil, dtype=np.float32) / 255.0
+        return torch.from_numpy(arr).unsqueeze(0)
+
     def build_body(
         self,
-        build_preset,
-        height,
-        shoulders,
-        bust,
-        waist,
-        hips,
-        glutes,
-        legs,
-        targeted_edit,
+        character_name="my_character",
+        gender="WOMAN",
+        mode="CREATE",
+        model_preset="Qwen-Image 2.1 (Local)",
+        aspect_ratio="9:16 Vertical (768x1344)",
+        num_generations=1,
+        height="Auto",
+        build_preset="Fit-curvy",
+        waist="Auto",
+        hips="Wide",
+        thighs="Auto",
+        bust="Auto",
+        stomach="Auto",
+        glutes="Auto",
+        outfit="a simple matching black cotton bra and underwear",
+        notes="",
+        body_notes="",
+        face_filename="",
         face_config_json="",
         face_image=None,
-        body_regions_json="{}",
     ):
-        parts = [f"full body photograph, {height} tall"]
+        import torch
+
+        width, out_height = BODY_ASPECT_RATIOS.get(aspect_ratio, (768, 1344))
+        loaded_face = face_image if face_image is not None else self._load_input_image(face_filename)
+        ref_count = 1 if loaded_face is not None else 0
+        if loaded_face is None:
+            loaded_face = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
+
+        subject_word = "woman" if gender == "WOMAN" else "man"
+        chest_label = "bust" if gender == "WOMAN" else "chest"
+
+        traits = []
         if build_preset and build_preset != "Custom":
-            parts.append(f"{build_preset.lower()} build")
+            traits.append(f"{build_preset.lower()} build")
+        if height and height != "Auto":
+            traits.append(f"{height} tall")
+        for label, val in [
+            ("waist", waist),
+            ("hips", hips),
+            ("thighs", thighs),
+            (chest_label, bust),
+            ("stomach", stomach),
+            ("glutes", glutes),
+        ]:
+            if val and val != "Auto":
+                traits.append(f"{val.lower()} {label}")
 
-        parts.extend(
-            [
-                f"{shoulders} shoulders",
-                f"{bust} bust",
-                f"{waist} waist",
-                f"{hips} hips",
-                f"{glutes} glutes",
-                f"{legs} legs",
-                "natural human anatomy, realistic skin texture, neutral studio lighting",
+        ref_token = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if model_preset == "MiniMax H3" else "Image 1")
+
+        if mode == "EDIT":
+            parts = [f"Edit {ref_token}: adjust body proportions to " + (", ".join(traits) if traits else "match target build")]
+            if outfit.strip():
+                parts.append(f"wearing {outfit.strip()}")
+            if body_notes.strip():
+                parts.append(body_notes.strip())
+            if notes.strip():
+                parts.append(notes.strip())
+            parts.append("keep face, identity, lighting, and studio background consistent, raw photo realism")
+        else:
+            parts = [
+                f"Generate a full-body head-to-toe front-facing studio photograph of a {subject_word} ({character_name or 'subject'}) "
+                f"standing straight facing the camera on a clean seamless light-grey studio backdrop",
             ]
-        )
-
-        if targeted_edit.strip():
-            parts.append(f"targeted body details: {targeted_edit.strip()}")
+            if ref_count > 0:
+                parts.append(f"preserve the exact face, facial features, hair, and skin tone from {ref_token}")
+            if traits:
+                parts.append("body proportions: " + ", ".join(traits))
+            if outfit.strip():
+                parts.append(f"wearing {outfit.strip()}")
+            if body_notes.strip():
+                parts.append(body_notes.strip())
+            if notes.strip():
+                parts.append(notes.strip())
+            parts.append(
+                "natural human anatomy, realistic skin texture with visible pores, authentic soft studio daylight, "
+                "sharp focus from head to bare feet, 50mm lens, unretouched photograph, no beauty filter"
+            )
 
         body_prompt = ", ".join(parts)
+        negative_prompt = (
+            "cropped head, cropped feet, plastic skin, airbrushed, doll-like, CGI, 3d render, "
+            "deformed anatomy, extra limbs, blurry, oversaturated, uncanny valley"
+        )
 
-        face_prompt = ""
         face_meta = {}
         if face_config_json:
             try:
                 face_meta = json.loads(face_config_json)
-                face_prompt = face_meta.get("routing_prompt", "")
             except json.JSONDecodeError:
-                face_prompt = ""
-
-        combined_prompt = f"{face_prompt}, {body_prompt}" if face_prompt else body_prompt
+                pass
 
         config = {
-            "build_preset": build_preset,
-            "height": height,
+            "character_name": character_name or face_meta.get("character_name", "character"),
+            "gender": gender,
+            "mode": mode,
+            "model_preset": model_preset,
+            "aspect_ratio": aspect_ratio,
+            "width": width,
+            "height": out_height,
+            "num_generations": num_generations,
             "regions": {
-                "shoulders": shoulders,
-                "bust": bust,
+                "height": height,
+                "build_preset": build_preset,
                 "waist": waist,
                 "hips": hips,
+                "thighs": thighs,
+                chest_label: bust,
+                "stomach": stomach,
                 "glutes": glutes,
-                "legs": legs,
             },
-            "targeted_edit": targeted_edit.strip(),
+            "outfit": outfit.strip(),
+            "notes": notes.strip(),
+            "body_notes": body_notes.strip(),
             "body_prompt": body_prompt,
-            "has_face_image": face_image is not None,
-            "character_name": face_meta.get("character_name", "character"),
         }
 
-        return (body_prompt, combined_prompt, json.dumps(config, indent=2))
+        return (
+            body_prompt,
+            negative_prompt,
+            width,
+            out_height,
+            num_generations,
+            loaded_face,
+            ref_count,
+            json.dumps(config, indent=2),
+        )

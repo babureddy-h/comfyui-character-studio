@@ -1212,179 +1212,656 @@ app.registerExtension({
       };
     }
 
-    // ==================== 02. BODY BUILDER (Pure Animated Mannequin) ====================
+    // ==================== 02. BODY BUILDER (GhostAI 3-Column Studio UI) ====================
     if (nodeData.name === "CharacterStudioBodyBuilder") {
+      const BODY_CALLOUTS = {
+        height: {
+          label: "HEIGHT",
+          side: "left",
+          top: "14%",
+          options: ["Auto", '5\'0" (152 cm)', '5\'2" (157 cm)', '5\'4" (163 cm)', '5\'6" (168 cm)', '5\'8" (173 cm)', '5\'10" (178 cm)', '6\'0" (183 cm)'],
+          dot: [78, 22],
+          lineFrom: [58, 38],
+        },
+        build_preset: {
+          label: "BUILD",
+          side: "left",
+          top: "33%",
+          options: ["Fit-curvy", "Slim", "Athletic / Fit", "Curvy / Hourglass", "Soft / Average", "Muscular", "Petite", "Tall & Slender", "Custom"],
+          dot: [108, 72],
+          lineFrom: [58, 86],
+        },
+        waist: {
+          label: "WAIST",
+          side: "left",
+          top: "52%",
+          options: ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"],
+          dot: [118, 114],
+          lineFrom: [58, 130],
+        },
+        hips: {
+          label: "HIPS",
+          side: "left",
+          top: "69%",
+          options: ["Auto", "Narrow", "Balanced", "Wide", "Curvy"],
+          dot: [112, 146],
+          lineFrom: [58, 168],
+        },
+        thighs: {
+          label: "THIGHS",
+          side: "left",
+          top: "85%",
+          options: ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"],
+          dot: [114, 186],
+          lineFrom: [58, 204],
+        },
+        bust: {
+          label: "BUST",
+          manLabel: "CHEST",
+          side: "right",
+          top: "37%",
+          options: ["Auto", "Small", "Medium", "Full", "Very full"],
+          dot: [152, 86],
+          lineFrom: [202, 86],
+        },
+        stomach: {
+          label: "STOMACH",
+          side: "right",
+          top: "54%",
+          options: ["Auto", "Flat", "Toned", "Defined abs", "Soft"],
+          dot: [135, 118],
+          lineFrom: [202, 126],
+        },
+        glutes: {
+          label: "GLUTES",
+          side: "right",
+          top: "71%",
+          options: ["Auto", "Slim", "Toned", "Sculpted", "Full"],
+          dot: [160, 152],
+          lineFrom: [202, 166],
+        },
+      };
+
+      const BODY_FRAME_PRESETS = [
+        { label: "9:16", value: "9:16 Vertical (768x1344)", w: 768, h: 1344, ratio: [9, 16] },
+        { label: "3:4", value: "3:4 Portrait (896x1152)", w: 896, h: 1152, ratio: [3, 4] },
+      ];
+
+      const BODY_GEN_CAPTIONS = {
+        1: "ONE RENDER",
+        2: "TWO RENDERS",
+        3: "THREE RENDERS",
+        4: "FOUR RENDERS",
+      };
+
       const onNodeCreated = nodeType.prototype.onNodeCreated;
       nodeType.prototype.onNodeCreated = function () {
         const res = onNodeCreated?.apply(this, arguments);
-        let activeRegion = "hips";
-        let viewMode = "front";
 
-        const container = document.createElement("div");
-        container.className = "cs-root";
+        hideRawWidgets(this, [
+          "character_name",
+          "gender",
+          "mode",
+          "model_preset",
+          "aspect_ratio",
+          "num_generations",
+          "height",
+          "build_preset",
+          "waist",
+          "hips",
+          "thighs",
+          "bust",
+          "stomach",
+          "glutes",
+          "outfit",
+          "notes",
+          "body_notes",
+          "face_filename",
+        ]);
 
-        const headBar = document.createElement("div");
-        headBar.className = "cs-sec-head";
-        headBar.innerHTML = `<span class="cs-sec-label">02 BODY BUILDER</span>`;
-        const heightBadge = document.createElement("span");
-        heightBadge.className = "cs-clear-all";
-        headBar.appendChild(heightBadge);
+        let facePreviewUrl = null;
+        let openCalloutKey = null;
 
-        const topBar = document.createElement("div");
-        topBar.style.cssText = "display:flex;gap:6px;";
-        const frontTab = document.createElement("button");
-        frontTab.type = "button";
-        frontTab.className = "cs-frame-btn active";
-        frontTab.style.flex = "1";
-        frontTab.textContent = "Front View";
-        const sideTab = document.createElement("button");
-        sideTab.type = "button";
-        sideTab.className = "cs-frame-btn";
-        sideTab.style.flex = "1";
-        sideTab.textContent = "Side Profile";
-        topBar.append(frontTab, sideTab);
+        const root = document.createElement("div");
+        root.className = "cs-root";
 
-        const bodyRow = document.createElement("div");
-        bodyRow.style.cssText = "display:flex;gap:10px;align-items:center;";
+        // ---- TOP BAR ----
+        const topbar = document.createElement("div");
+        topbar.className = "cs-topbar";
+
+        const nameCol = document.createElement("div");
+        nameCol.style.cssText = "flex:1;display:flex;flex-direction:column;gap:3px;";
+        const nameLbl = document.createElement("span");
+        nameLbl.className = "cs-sec-label";
+        nameLbl.textContent = "CHARACTER NAME";
+        const nameRow = document.createElement("div");
+        nameRow.style.cssText = "display:flex;align-items:center;gap:8px;";
+        const nameWrap = document.createElement("div");
+        nameWrap.className = "cs-name-wrap";
+        const nameInput = document.createElement("input");
+        nameInput.className = "cs-name-input";
+        nameInput.placeholder = "Name your character";
+        nameInput.value = findWidget(this, "character_name")?.value || "";
+        const saveHint = document.createElement("span");
+        saveHint.style.cssText = "font-size:9px;color:#6b7280;white-space:nowrap;";
+        nameInput.oninput = () => {
+          const w = findWidget(this, "character_name");
+          if (w) w.value = nameInput.value;
+          saveHint.textContent = `Saved as "${nameInput.value || "Character"} Body Front.png"`;
+        };
+        nameWrap.appendChild(nameInput);
+        saveHint.textContent = `Saved as "${nameInput.value || "Character"} Body Front.png"`;
+        nameRow.append(nameWrap, saveHint);
+        nameCol.append(nameLbl, nameRow);
+
+        const womanBtn = document.createElement("button");
+        womanBtn.type = "button";
+        womanBtn.className = "cs-mode-btn active";
+        womanBtn.textContent = "♀ WOMAN";
+        const manBtn = document.createElement("button");
+        manBtn.type = "button";
+        manBtn.className = "cs-mode-btn";
+        manBtn.textContent = "♂ MAN";
+
+        const createBtn = document.createElement("button");
+        createBtn.type = "button";
+        createBtn.className = "cs-mode-btn active";
+        createBtn.textContent = "✦ CREATE";
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "cs-mode-btn";
+        editBtn.textContent = "EDIT";
+
+        const modelSelect = document.createElement("select");
+        modelSelect.className = "cs-mode-btn";
+        modelSelect.style.maxWidth = "138px";
+        Object.keys(MODEL_PRESETS).forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+        const mw = findWidget(this, "model_preset");
+        if (mw) modelSelect.value = mw.value;
+        modelSelect.onchange = () => {
+          if (mw) mw.value = modelSelect.value;
+          applyModelPresetToGraph(modelSelect.value);
+        };
+
+        topbar.append(nameCol, womanBtn, manBtn, createBtn, editBtn, modelSelect);
+
+        // ---- 3-COLUMN MAIN GRID ----
+        const main3 = document.createElement("div");
+        main3.style.cssText = "display:grid;grid-template-columns:170px 1fr 196px;gap:12px;align-items:stretch;";
+
+        // -- LEFT COL: 01 CHARACTER, 02 OUTFIT, 03 NOTES --
+        const leftCol = document.createElement("div");
+        leftCol.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+
+        const charHead = document.createElement("div");
+        charHead.className = "cs-sec-head";
+        charHead.innerHTML = `<span class="cs-sec-label">01 CHARACTER</span>`;
+
+        const charCard = document.createElement("div");
+        charCard.className = "cs-ref-card";
+        const faceInput = document.createElement("input");
+        faceInput.type = "file";
+        faceInput.accept = "image/*";
+        faceInput.style.display = "none";
+
+        const faceThumb = document.createElement("div");
+        faceThumb.className = "cs-ref-thumb";
+        faceThumb.style.aspectRatio = "3 / 3.4";
+        const faceBtn = document.createElement("button");
+        faceBtn.type = "button";
+        faceBtn.className = "cs-btn-dark";
+        faceBtn.style.padding = "6px";
+
+        const uploadFace = async (file) => {
+          if (!file) return;
+          facePreviewUrl = URL.createObjectURL(file);
+          renderBody();
+          try {
+            const fd = new FormData();
+            fd.append("image", file, file.name);
+            const resp = await api.fetchApi("/upload/image", { method: "POST", body: fd });
+            if (resp.ok) {
+              const data = await resp.json();
+              const fw = findWidget(this, "face_filename");
+              if (fw && data.name) fw.value = data.name;
+            }
+          } catch (e) {
+            console.warn("BodyBuilder face upload failed:", e);
+          }
+        };
+
+        faceInput.onchange = () => uploadFace(faceInput.files?.[0]);
+        faceThumb.onclick = () => faceInput.click();
+        faceThumb.ondragover = (e) => e.preventDefault();
+        faceThumb.ondrop = (e) => {
+          e.preventDefault();
+          uploadFace(e.dataTransfer?.files?.[0]);
+        };
+        faceBtn.onclick = () => faceInput.click();
+        charCard.append(faceThumb, faceInput, faceBtn);
+
+        const outfitHead = document.createElement("div");
+        outfitHead.innerHTML = `<span class="cs-sec-label">02 OUTFIT</span>`;
+        const outfitIn = document.createElement("input");
+        outfitIn.className = "cs-notes";
+        outfitIn.style.minHeight = "32px";
+        outfitIn.style.resize = "none";
+        outfitIn.value = findWidget(this, "outfit")?.value || "a simple matching black cotton bra and underwear";
+        outfitIn.oninput = () => {
+          const w = findWidget(this, "outfit");
+          if (w) w.value = outfitIn.value;
+        };
+
+        const notesHead = document.createElement("div");
+        notesHead.innerHTML = `<span class="cs-sec-label">03 NOTES</span>`;
+        const notesIn = document.createElement("input");
+        notesIn.className = "cs-notes";
+        notesIn.style.minHeight = "32px";
+        notesIn.style.resize = "none";
+        notesIn.placeholder = "e.g. small tattoo on the left ankle";
+        notesIn.value = findWidget(this, "notes")?.value || "";
+        notesIn.oninput = () => {
+          const w = findWidget(this, "notes");
+          if (w) w.value = notesIn.value;
+        };
+
+        leftCol.append(charHead, charCard, outfitHead, outfitIn, notesHead, notesIn);
+
+        // -- CENTER COL: 04 BODY + GLOWING SILHOUETTE + 8 CALLOUTS --
+        const centerCol = document.createElement("div");
+        centerCol.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+
+        const bodyHead = document.createElement("div");
+        bodyHead.className = "cs-sec-head";
+        bodyHead.innerHTML = `<span class="cs-sec-label">04 BODY</span>`;
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "cs-clear-all";
+        resetBtn.textContent = "RESET";
+        resetBtn.onclick = () => {
+          const defaults = {
+            height: "Auto",
+            build_preset: "Fit-curvy",
+            waist: "Auto",
+            hips: "Wide",
+            thighs: "Auto",
+            bust: "Auto",
+            stomach: "Auto",
+            glutes: "Auto",
+          };
+          Object.entries(defaults).forEach(([k, v]) => {
+            const w = findWidget(this, k);
+            if (w) w.value = v;
+          });
+          openCalloutKey = null;
+          renderBody();
+        };
+        bodyHead.appendChild(resetBtn);
+
+        const bodyStage = document.createElement("div");
+        bodyStage.style.cssText =
+          "position:relative;flex:1;min-height:330px;background:radial-gradient(#1f222d 1px, #0a0b0f 1px);background-size:12px 12px;border:1px solid #242733;border-radius:8px;overflow:hidden;";
 
         const svgNS = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(svgNS, "svg");
-        svg.setAttribute("viewBox", "0 0 128 232");
-        svg.style.cssText =
-          "width:124px;height:224px;flex-shrink:0;background:#0a0b0f;border-radius:8px;border:1px solid #242733;";
+        svg.setAttribute("viewBox", "0 0 260 250");
+        svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";
 
-        const figureGroup = document.createElementNS(svgNS, "g");
-        figureGroup.classList.add("cs-morph");
-        figureGroup.style.transformOrigin = "64px 220px";
+        const defs = document.createElementNS(svgNS, "defs");
+        defs.innerHTML = `
+          <filter id="csGlow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <radialGradient id="csBodyFill" cx="50%" cy="40%" r="60%">
+            <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="#64748b" stop-opacity="0.18"/>
+          </radialGradient>
+        `;
+        svg.appendChild(defs);
 
-        const head = document.createElementNS(svgNS, "circle");
-        head.setAttribute("cx", "64");
-        head.setAttribute("cy", "22");
-        head.setAttribute("r", "12.5");
-        head.setAttribute("fill", "#272a38");
-        head.setAttribute("stroke", "#a5b4fc");
-        head.setAttribute("stroke-width", "1.5");
-        figureGroup.appendChild(head);
+        // Height ruler line on left
+        const ruler = document.createElementNS(svgNS, "g");
+        ruler.innerHTML = `
+          <line x1="76" y1="22" x2="76" y2="232" stroke="#475569" stroke-width="1"/>
+          <line x1="71" y1="22" x2="81" y2="22" stroke="#64748b" stroke-width="1"/>
+          <line x1="71" y1="232" x2="81" y2="232" stroke="#64748b" stroke-width="1"/>
+        `;
+        svg.appendChild(ruler);
 
-        const neck = document.createElementNS(svgNS, "rect");
-        neck.setAttribute("x", "59");
-        neck.setAttribute("y", "33");
-        neck.setAttribute("width", "10");
-        neck.setAttribute("height", "9");
-        neck.setAttribute("rx", "3");
-        neck.setAttribute("fill", "#272a38");
-        figureGroup.appendChild(neck);
+        const silGroup = document.createElementNS(svgNS, "g");
+        silGroup.classList.add("cs-morph");
+        silGroup.style.transformOrigin = "135px 232px";
+        const silHead = document.createElementNS(svgNS, "ellipse");
+        silHead.setAttribute("cx", "135");
+        silHead.setAttribute("cy", "26");
+        silHead.setAttribute("rx", "9");
+        silHead.setAttribute("ry", "11");
+        silHead.setAttribute("fill", "url(#csBodyFill)");
+        silHead.setAttribute("stroke", "#e2e8f0");
+        silHead.setAttribute("stroke-width", "1.4");
+        silHead.setAttribute("filter", "url(#csGlow)");
 
-        const bodyPath = document.createElementNS(svgNS, "path");
-        bodyPath.classList.add("cs-morph");
-        bodyPath.setAttribute("fill", "#312e81");
-        bodyPath.setAttribute("fill-opacity", "0.78");
-        bodyPath.setAttribute("stroke", "#a5b4fc");
-        bodyPath.setAttribute("stroke-width", "1.7");
-        figureGroup.appendChild(bodyPath);
+        const silBody = document.createElementNS(svgNS, "path");
+        silBody.classList.add("cs-morph");
+        silBody.setAttribute("fill", "url(#csBodyFill)");
+        silBody.setAttribute("stroke", "#e2e8f0");
+        silBody.setAttribute("stroke-width", "1.4");
+        silBody.setAttribute("filter", "url(#csGlow)");
+        silGroup.append(silHead, silBody);
+        svg.appendChild(silGroup);
 
-        const hitZones = [
-          { region: "shoulders", y: 42, h: 18 },
-          { region: "bust", y: 60, h: 26 },
-          { region: "waist", y: 86, h: 28 },
-          { region: "hips", y: 114, h: 24 },
-          { region: "glutes", y: 138, h: 20 },
-          { region: "legs", y: 158, h: 64 },
-        ];
-        const hitElements = {};
-        hitZones.forEach(({ region, y, h }) => {
-          const rect = document.createElementNS(svgNS, "rect");
-          rect.setAttribute("x", "18");
-          rect.setAttribute("y", String(y));
-          rect.setAttribute("width", "92");
-          rect.setAttribute("height", String(h));
-          rect.setAttribute("rx", "6");
-          rect.setAttribute("fill", "#818cf8");
-          rect.setAttribute("fill-opacity", "0");
-          rect.setAttribute("stroke", "transparent");
-          rect.classList.add("cs-region-hit");
-          rect.addEventListener("click", () => cycleRegion(region));
-          hitElements[region] = rect;
-          figureGroup.appendChild(rect);
-        });
-        svg.appendChild(figureGroup);
+        const connectorsGroup = document.createElementNS(svgNS, "g");
+        svg.appendChild(connectorsGroup);
+        bodyStage.appendChild(svg);
 
-        const legend = document.createElement("div");
-        legend.style.cssText = "display:flex;flex-direction:column;gap:5px;flex:1;";
+        const calloutLayer = document.createElement("div");
+        calloutLayer.style.cssText = "position:absolute;inset:0;pointer-events:none;";
+        bodyStage.appendChild(calloutLayer);
 
-        const getProps = () => ({
-          shoulders: findWidget(this, "shoulders")?.value || "balanced",
-          bust: findWidget(this, "bust")?.value || "medium",
-          waist: findWidget(this, "waist")?.value || "slim",
-          hips: findWidget(this, "hips")?.value || "curvy",
-          glutes: findWidget(this, "glutes")?.value || "sculpted",
-          legs: findWidget(this, "legs")?.value || "toned",
-        });
-
-        const cycleRegion = (region) => {
-          const w = findWidget(this, region);
-          if (!w) return;
-          activeRegion = region;
-          const opts = BODY_REGION_OPTIONS[region] || [];
-          w.value = opts[(opts.indexOf(w.value) + 1) % opts.length];
-          const pw = findWidget(this, "build_preset");
-          if (pw) pw.value = "Custom";
-          updateUI();
+        const bodyNotesArea = document.createElement("textarea");
+        bodyNotesArea.className = "cs-notes";
+        bodyNotesArea.style.minHeight = "44px";
+        bodyNotesArea.placeholder = "Anything else about the body, e.g. long legs, broad back, light tan, freckles on the shoulders...";
+        bodyNotesArea.value = findWidget(this, "body_notes")?.value || "";
+        bodyNotesArea.oninput = () => {
+          const w = findWidget(this, "body_notes");
+          if (w) w.value = bodyNotesArea.value;
         };
 
-        const updateUI = () => {
-          const props = getProps();
-          const hVal = findWidget(this, "height")?.value || '5\'6" (168 cm)';
-          heightBadge.textContent = hVal.split(" ")[0];
-          figureGroup.style.transform = `scaleY(${HEIGHT_SCALES[hVal] ?? 1.0})`;
-          bodyPath.setAttribute("d", viewMode === "side" ? buildSideProfilePath(props) : buildMannequinPath(props));
-          frontTab.classList.toggle("active", viewMode === "front");
-          sideTab.classList.toggle("active", viewMode === "side");
-          Object.entries(hitElements).forEach(([reg, el]) => {
-            el.setAttribute("fill-opacity", reg === activeRegion ? "0.22" : "0");
-            el.setAttribute("stroke", reg === activeRegion ? "#a5b4fc" : "transparent");
+        centerCol.append(bodyHead, bodyStage, bodyNotesArea);
+
+        // -- RIGHT COL: 05 FRAME, 06 GENERATIONS, RUN --
+        const rightCol = document.createElement("div");
+        rightCol.style.cssText = "display:flex;flex-direction:column;";
+
+        const frameSec = document.createElement("div");
+        frameSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">05 FRAME</span></div>`;
+        const frameBtns = document.createElement("div");
+        frameBtns.className = "cs-frame-btns";
+        frameBtns.style.gridTemplateColumns = "1fr 1fr";
+        const frameCanvas = document.createElement("div");
+        frameCanvas.className = "cs-frame-canvas";
+        frameCanvas.style.position = "relative";
+        frameCanvas.style.height = "190px";
+        const outLbl = document.createElement("span");
+        outLbl.style.cssText = "position:absolute;top:6px;left:8px;font-size:8px;color:#6b7280;letter-spacing:0.08em;";
+        outLbl.textContent = "OUTPUT";
+        const frameRatioLbl = document.createElement("span");
+        frameRatioLbl.style.cssText = "position:absolute;bottom:6px;right:8px;font-size:8.5px;color:#9ca3af;font-weight:700;";
+        const frameBox = document.createElement("div");
+        frameBox.className = "cs-frame-box";
+        frameCanvas.append(outLbl, frameBox, frameRatioLbl);
+        const dimRow = document.createElement("div");
+        dimRow.className = "cs-dim-row";
+        frameSec.append(frameBtns, frameCanvas, dimRow);
+
+        const genSec = document.createElement("div");
+        genSec.style.marginTop = "auto";
+        genSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">06 GENERATIONS</span></div>`;
+        const genRow = document.createElement("div");
+        genRow.className = "cs-gen-row";
+        const genCaption = document.createElement("div");
+        genCaption.style.cssText = "font-size:8px;color:#6b7280;letter-spacing:0.06em;margin-bottom:6px;";
+        genSec.append(genRow, genCaption);
+
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "cs-run-btn";
+        runBtn.textContent = "▶ RUN";
+        runBtn.onclick = () => app.queuePrompt?.(0, 1);
+
+        rightCol.append(frameSec, genSec, runBtn);
+        main3.append(leftCol, centerCol, rightCol);
+        root.append(topbar, main3);
+
+        const computeSilhouettePath = () => {
+          const g = findWidget(this, "gender")?.value || "WOMAN";
+          const b = findWidget(this, "build_preset")?.value || "Fit-curvy";
+          const w = findWidget(this, "waist")?.value || "Auto";
+          const h = findWidget(this, "hips")?.value || "Wide";
+          const t = findWidget(this, "thighs")?.value || "Auto";
+          const bu = findWidget(this, "bust")?.value || "Auto";
+          const gl = findWidget(this, "glutes")?.value || "Auto";
+
+          let sh = g === "MAN" ? 27 : 22;
+          let chest = g === "MAN" ? 21 : 18;
+          let wa = g === "MAN" ? 18 : 13;
+          let hi = g === "MAN" ? 18 : 23;
+          let th = g === "MAN" ? 10.5 : 11;
+
+          if (b === "Slim" || b === "Petite" || b === "Tall & Slender") { sh -= 2; chest -= 2; wa -= 2; hi -= 3; th -= 1.5; }
+          if (b === "Curvy / Hourglass") { wa -= 2; hi += 4; chest += 3; th += 2; }
+          if (b === "Muscular" || b === "Athletic / Fit") { sh += 3; chest += 2; th += 1; }
+
+          if (w === "Very slim") wa -= 2.5;
+          else if (w === "Slim") wa -= 1;
+          else if (w === "Average" || w === "Soft") wa += 3.5;
+
+          if (h === "Narrow") hi -= 3;
+          else if (h === "Wide" || h === "Curvy") hi += 3.5;
+
+          if (gl === "Sculpted" || gl === "Full") hi += 1.5;
+
+          if (bu === "Small") chest -= 2.5;
+          else if (bu === "Full" || bu === "Very full") chest += 3;
+
+          if (t === "Slender") th -= 1.5;
+          else if (t === "Curvy" || t === "Thick") th += 2.5;
+
+          const cx = 135;
+          return [
+            `M ${cx - 4} 37`,
+            `L ${cx - sh} 46`,
+            // Left arm
+            `L ${cx - sh - 16} 118`,
+            `L ${cx - sh - 11} 120`,
+            `L ${cx - sh + 2} 66`,
+            // Torso left
+            `C ${cx - chest} 78, ${cx - wa} 98, ${cx - wa} 114`,
+            `C ${cx - wa} 126, ${cx - hi} 134, ${cx - hi} 150`,
+            `C ${cx - hi} 166, ${cx - th - 4} 182, ${cx - th - 2} 198`,
+            `L ${cx - 9} 232`,
+            `L ${cx - 4} 232`,
+            `L ${cx - 2} 166`,
+            `Q ${cx} 160, ${cx + 2} 166`,
+            `L ${cx + 4} 232`,
+            `L ${cx + 9} 232`,
+            `L ${cx + th + 2} 198`,
+            `C ${cx + th + 4} 182, ${cx + hi} 166, ${cx + hi} 150`,
+            `C ${cx + hi} 134, ${cx + wa} 126, ${cx + wa} 114`,
+            `C ${cx + wa} 98, ${cx + chest} 78, ${cx + sh - 2} 66`,
+            // Right arm
+            `L ${cx + sh + 11} 120`,
+            `L ${cx + sh + 16} 118`,
+            `L ${cx + sh} 46`,
+            `L ${cx + 4} 37`,
+            "Z",
+          ].join(" ");
+        };
+
+        const renderBody = () => {
+          const gVal = findWidget(this, "gender")?.value || "WOMAN";
+          const mVal = findWidget(this, "mode")?.value || "CREATE";
+          womanBtn.classList.toggle("active", gVal === "WOMAN");
+          manBtn.classList.toggle("active", gVal === "MAN");
+          createBtn.classList.toggle("active", mVal === "CREATE");
+          editBtn.classList.toggle("active", mVal === "EDIT");
+
+          // Character photo card
+          if (facePreviewUrl) {
+            faceThumb.innerHTML = `<span class="cs-ref-idx">FACE</span>`;
+            const img = document.createElement("img");
+            img.src = facePreviewUrl;
+            faceThumb.appendChild(img);
+            faceBtn.textContent = "REPLACE";
+          } else {
+            faceThumb.innerHTML = `<span class="cs-ref-idx">FACE</span><span>DROP FACE</span>`;
+            faceBtn.textContent = "UPLOAD IMAGE";
+          }
+
+          // Silhouette & height scale
+          const hVal = findWidget(this, "height")?.value || "Auto";
+          const hScale = HEIGHT_SCALES[hVal] ?? 1.0;
+          silGroup.style.transform = `scaleY(${hScale})`;
+          silBody.setAttribute("d", computeSilhouettePath());
+
+          // Connectors + 8 Callout cards
+          connectorsGroup.innerHTML = "";
+          calloutLayer.innerHTML = "";
+
+          Object.entries(BODY_CALLOUTS).forEach(([key, cfg]) => {
+            const w = findWidget(this, key);
+            const curVal = w ? w.value : "Auto";
+            const dispLabel = gVal === "MAN" && cfg.manLabel ? cfg.manLabel : cfg.label;
+            const isSet = curVal && curVal !== "Auto";
+
+            const line = document.createElementNS(svgNS, "line");
+            line.setAttribute("x1", String(cfg.lineFrom[0]));
+            line.setAttribute("y1", String(cfg.lineFrom[1]));
+            line.setAttribute("x2", String(cfg.dot[0]));
+            line.setAttribute("y2", String(cfg.dot[1]));
+            line.setAttribute("stroke", isSet ? "#94a3b8" : "#334155");
+            line.setAttribute("stroke-width", "1");
+            const dot = document.createElementNS(svgNS, "circle");
+            dot.setAttribute("cx", String(cfg.dot[0]));
+            dot.setAttribute("cy", String(cfg.dot[1]));
+            dot.setAttribute("r", "2.6");
+            dot.setAttribute("fill", isSet ? "#f8fafc" : "#64748b");
+            connectorsGroup.append(line, dot);
+
+            const card = document.createElement("div");
+            card.style.cssText = `position:absolute;top:${cfg.top};${cfg.side === "left" ? "left:8px" : "right:8px"};width:86px;background:rgba(15,17,24,0.92);border:1px solid ${
+              isSet ? "#64748b" : "#262934"
+            };border-radius:6px;padding:4px 7px;cursor:pointer;pointer-events:auto;box-sizing:border-box;`;
+            card.innerHTML = `<div style="font-size:7.5px;font-weight:700;color:#64748b;letter-spacing:0.06em">${dispLabel}</div><div style="font-size:9.5px;font-weight:700;color:${
+              isSet ? "#f8fafc" : "#94a3b8"
+            };white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${curVal}</div>`;
+
+            card.onclick = (e) => {
+              e.stopPropagation();
+              openCalloutKey = openCalloutKey === key ? null : key;
+              renderBody();
+            };
+
+            if (openCalloutKey === key) {
+              const sel = document.createElement("select");
+              sel.className = "cs-tag-menu";
+              sel.style.marginTop = "3px";
+              cfg.options.forEach((optV) => {
+                const o = document.createElement("option");
+                o.value = optV;
+                o.textContent = optV;
+                if (optV === curVal) o.selected = true;
+                sel.appendChild(o);
+              });
+              sel.onclick = (e) => e.stopPropagation();
+              sel.onchange = () => {
+                if (w) w.value = sel.value;
+                openCalloutKey = null;
+                renderBody();
+              };
+              card.appendChild(sel);
+            }
+
+            calloutLayer.appendChild(card);
           });
-          legend.innerHTML = "";
-          Object.keys(BODY_REGION_OPTIONS).forEach((region) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = `cs-legend-btn${region === activeRegion ? " active" : ""}`;
-            btn.innerHTML = `<span style="text-transform:capitalize;opacity:.85">${region}</span><strong style="color:#c7d2fe">${props[region]}</strong>`;
-            btn.onclick = () => cycleRegion(region);
-            legend.appendChild(btn);
+
+          // 05 FRAME
+          const arW = findWidget(this, "aspect_ratio");
+          const curAR = BODY_FRAME_PRESETS.find((p) => p.value === arW?.value) || BODY_FRAME_PRESETS[0];
+          frameBtns.innerHTML = "";
+          BODY_FRAME_PRESETS.forEach((fp) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-frame-btn${fp.value === curAR.value ? " active" : ""}`;
+            b.textContent = fp.label;
+            b.onclick = () => {
+              if (arW) arW.value = fp.value;
+              renderBody();
+            };
+            frameBtns.appendChild(b);
+          });
+          const maxBox = 148;
+          const [rw, rh] = curAR.ratio;
+          const sc = maxBox / Math.max(rw, rh);
+          frameBox.style.width = `${Math.round(rw * sc)}px`;
+          frameBox.style.height = `${Math.round(rh * sc)}px`;
+          frameRatioLbl.textContent = curAR.label;
+          const mp = ((curAR.w * curAR.h) / 1_000_000).toFixed(1);
+          dimRow.innerHTML = `<span class="cs-dim-big">${curAR.w} × ${curAR.h}</span><span class="cs-dim-mp">${mp} MP</span>`;
+
+          // 06 GENERATIONS
+          const genW = findWidget(this, "num_generations");
+          const genVal = Number(genW?.value ?? 1);
+          genCaption.textContent = BODY_GEN_CAPTIONS[genVal] || `${genVal} RENDERS`;
+          genRow.innerHTML = "";
+          [1, 2, 3, 4].forEach((n) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-frame-btn${genVal === n ? " active" : ""}`;
+            b.textContent = String(n);
+            b.onclick = () => {
+              if (genW) genW.value = n;
+              renderBody();
+            };
+            genRow.appendChild(b);
           });
         };
 
-        frontTab.onclick = () => { viewMode = "front"; updateUI(); };
-        sideTab.onclick = () => { viewMode = "side"; updateUI(); };
-
-        const sync = (w, fn) => {
-          if (!w) return;
-          const prev = w.callback;
-          w.callback = function (...args) {
-            const r = prev?.apply(this, args);
-            fn?.(args[0]);
-            updateUI();
-            return r;
-          };
+        womanBtn.onclick = () => { const w = findWidget(this, "gender"); if (w) w.value = "WOMAN"; renderBody(); };
+        manBtn.onclick = () => { const w = findWidget(this, "gender"); if (w) w.value = "MAN"; renderBody(); };
+        createBtn.onclick = () => {
+          const w = findWidget(this, "mode");
+          if (w) w.value = "CREATE";
+          if (modelSelect.value === "Qwen-Image 2.1 (Local)" && app.graph?._nodes) {
+            app.graph._nodes.forEach((n) => {
+              if (n.type === "CharacterStudioConditioning") {
+                setWidgetValue(n, "latent_mode", "qwen_image21 (Vision Blend - New Face)", { matchOptions: true });
+              }
+            });
+          }
+          renderBody();
         };
-        Object.keys(BODY_REGION_OPTIONS).forEach((r) => sync(findWidget(this, r), () => { activeRegion = r; }));
-        sync(findWidget(this, "height"));
-        sync(findWidget(this, "build_preset"), (val) => {
-          const preset = BUILD_PRESET_MAP[val];
-          if (!preset) return;
-          Object.entries(preset).forEach(([k, v]) => {
-            const rw = findWidget(this, k);
-            if (rw) rw.value = v;
-          });
-        });
+        editBtn.onclick = () => {
+          const w = findWidget(this, "mode");
+          if (w) w.value = "EDIT";
+          if (modelSelect.value === "Qwen-Image 2.1 (Local)" && app.graph?._nodes) {
+            app.graph._nodes.forEach((n) => {
+              if (n.type === "CharacterStudioConditioning") {
+                setWidgetValue(n, "latent_mode", "qwen_image21 (Edit / Pixel-Locked)", { matchOptions: true });
+              }
+            });
+          }
+          renderBody();
+        };
 
-        bodyRow.append(svg, legend);
-        container.append(headBar, topBar, bodyRow);
-        updateUI();
+        this._csSyncBodyFromWidgets = () => {
+          nameInput.value = findWidget(this, "character_name")?.value || "";
+          outfitIn.value = findWidget(this, "outfit")?.value || "";
+          notesIn.value = findWidget(this, "notes")?.value || "";
+          bodyNotesArea.value = findWidget(this, "body_notes")?.value || "";
+          const curPreset = findWidget(this, "model_preset")?.value;
+          if (curPreset && MODEL_PRESETS[curPreset]) modelSelect.value = curPreset;
+          renderBody();
+          setTimeout(() => syncClipTypeForGraph(modelSelect.value), 0);
+        };
 
-        this.addDOMWidget("body_silhouette_panel", "div", container, { serialize: false });
-        this.size[0] = Math.max(this.size[0], 370);
+        renderBody();
+        this.addDOMWidget("body_studio_ui", "div", root, { serialize: false });
+        this.size = [Math.max(this.size[0], 960), Math.max(this.size[1], 620)];
+        return res;
+      };
+
+      const onConfigure = nodeType.prototype.onConfigure;
+      nodeType.prototype.onConfigure = function () {
+        const res = onConfigure?.apply(this, arguments);
+        this._csSyncBodyFromWidgets?.();
         return res;
       };
     }
