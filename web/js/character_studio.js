@@ -1342,19 +1342,29 @@ app.registerExtension({
         let facePreviewUrl = null;
         let openCalloutKey = null;
         let bodySliders = {};
-        const initSliders = () => {
+        const initSliders = (forceFromWidgets = false) => {
+          let parsed = null;
           try {
             const raw = findWidget(this, "body_sliders_json")?.value;
-            if (raw) bodySliders = JSON.parse(raw) || {};
+            if (raw && raw.trim()) parsed = JSON.parse(raw);
           } catch (_) {
-            bodySliders = {};
+            parsed = null;
           }
-          Object.entries(BODY_CALLOUTS).forEach(([k, cfg]) => {
-            if (typeof bodySliders[k] !== "number") {
+          if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0 && !forceFromWidgets) {
+            Object.entries(BODY_CALLOUTS).forEach(([k, cfg]) => {
+              if (typeof parsed[k] === "number" && Number.isFinite(parsed[k])) {
+                bodySliders[k] = parsed[k];
+              } else {
+                const cur = String(findWidget(this, k)?.value || "Auto");
+                bodySliders[k] = cfg.presets?.[cur] ?? 100;
+              }
+            });
+          } else {
+            Object.entries(BODY_CALLOUTS).forEach(([k, cfg]) => {
               const cur = String(findWidget(this, k)?.value || "Auto");
               bodySliders[k] = cfg.presets?.[cur] ?? 100;
-            }
-          });
+            });
+          }
         };
         const persistSliders = () => {
           const sw = findWidget(this, "body_sliders_json");

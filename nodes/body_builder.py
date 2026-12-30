@@ -170,6 +170,7 @@ class CharacterStudioBodyBuilder:
 
         subject_word = "woman" if gender == "WOMAN" else "man"
         chest_label = "bust" if gender == "WOMAN" else "chest"
+        possessive = "her" if gender == "WOMAN" else "his"
 
         sliders = {}
         if body_sliders_json:
@@ -189,26 +190,43 @@ class CharacterStudioBodyBuilder:
             if sv < 90:
                 return f"{low_word} {label_word}"
             if sv >= 450:
-                return f"massively exaggerated {extreme_word} {label_word}"
+                return f"massively {extreme_word} {label_word}"
             if sv >= 260:
-                return f"extremely {extreme_word} {label_word}"
+                return f"dramatically oversized, very heavy, {extreme_word} {label_word}"
             if sv >= 185:
-                return f"very {high_word} {label_word}"
+                return f"very large, heavy, {high_word} {label_word}"
             return f"{high_word} {label_word}"
 
-        traits = []
-        if build_preset and build_preset != "Custom":
-            traits.append(f"{build_preset.lower()} build")
+        # Concrete front-loaded body summary for Qwen-Image 2.1 Turbo (which weights
+        # early concrete visual descriptions heavily over buried adjectives).
         bsv = sliders.get("build_preset")
-        if bsv is not None:
-            if bsv >= 450:
-                traits.append("extremely obese massively heavy body mass")
-            elif bsv >= 260:
-                traits.append("very obese heavy full-figured body")
-            elif bsv >= 185 and "obese" not in (build_preset or "").lower():
-                traits.append("obese heavy body")
-            elif bsv <= 45 and "slim" not in (build_preset or "").lower():
-                traits.append("extremely slender ultra-lean body")
+        heavy_build = (bsv is not None and bsv >= 185) or ("obese" in (build_preset or "").lower())
+        extreme_clauses = []
+        if bsv is not None and bsv >= 450:
+            extreme_clauses.append(f"extremely obese, massively heavy, very large plus-size {subject_word} with a huge round belly, thick heavy waist, wide heavy hips, very thick thighs, and heavy upper arms")
+        elif bsv is not None and bsv >= 260:
+            extreme_clauses.append(f"very obese, heavily overweight, full-bodied {subject_word} with a large round protruding belly, wide thick waist, wide heavy hips, thick full thighs, and soft heavy arms")
+        elif heavy_build:
+            extreme_clauses.append(f"obese, heavy, plus-size {subject_word} with substantial body weight, soft round belly, thick wide waist, wide hips, thick full thighs, and full upper arms")
+
+        bust_sv = sliders.get("bust")
+        if bust_sv is not None and bust_sv >= 260:
+            extreme_clauses.append(f"very large, heavy, prominently oversized {chest_label} clearly much larger than {possessive} ribcage")
+        elif bust_sv is not None and bust_sv >= 185:
+            extreme_clauses.append(f"very full, heavy, large {chest_label}")
+
+        hips_sv = sliders.get("hips")
+        if hips_sv is not None and hips_sv >= 220:
+            extreme_clauses.append("dramatically wide, heavy, voluptuous hips")
+        st_sv = sliders.get("stomach")
+        if st_sv is not None and st_sv >= 200:
+            extreme_clauses.append("large, round, heavy protruding stomach and soft midsection")
+
+        traits = []
+        if build_preset and build_preset != "Custom" and not heavy_build:
+            traits.append(f"{build_preset.lower()} build")
+        elif bsv is not None and bsv <= 45 and "slim" not in (build_preset or "").lower():
+            traits.append("extremely slender ultra-lean body")
 
         if height and height != "Auto":
             traits.append(f"{height} tall")
@@ -223,6 +241,9 @@ class CharacterStudioBodyBuilder:
             ("arms", "arms", arms, "slender", "thick heavy", "thick massive"),
             ("calves", "calves", calves, "slim", "thick heavy", "thick massive"),
         ]:
+            # Don't let stale "slim waist" / "flat stomach" cancel out an obese build!
+            if heavy_build and key in ("waist", "stomach", "thighs", "arms") and (sliders.get(key) or 100) <= 105:
+                continue
             sp = _slider_phrase(key, label, lo_w, hi_w, ex_w)
             if sp:
                 traits.append(sp)
@@ -233,7 +254,6 @@ class CharacterStudioBodyBuilder:
         raw_outfit = outfit.strip() if outfit and outfit.strip().lower() != "auto" else ""
         clean_body_notes = body_notes.strip() if body_notes and body_notes.strip().lower() != "auto" else ""
         clean_notes = notes.strip() if notes and notes.strip().lower() != "auto" else ""
-        possessive = "her" if gender == "WOMAN" else "his"
 
         # Respect the user's exact 02 OUTFIT input without forcing default underwear
         # over a blank field when body_notes/notes already describe the attire.
@@ -275,6 +295,8 @@ class CharacterStudioBodyBuilder:
                     f"no tanning, no bronzing, no orange cast, no blotchy freckles, no aging lines, "
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
+            if extreme_clauses:
+                parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
             if traits:
                 parts.append("body structure and proportions: " + ", ".join(traits))
             if outfit_clause:

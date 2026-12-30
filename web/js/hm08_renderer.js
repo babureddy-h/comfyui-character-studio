@@ -101,11 +101,20 @@ export function loadHM08() {
 }
 
 function sliderToSigned(s) {
+  // Smooth bounded curve keeping MakeHuman HM08 linear morphs clean (ZERO spikes/flaps!)
+  // 0 -> -1.15, 100 -> 0.0, 200 -> +1.35 (realistic obese/heavy), 1000 -> +2.15 (smooth max morph)
   const v = Number.isFinite(s) ? Math.max(0, Math.min(1000, s)) : 100;
   if (Math.abs(v - 100) < 0.5) return 0;
-  if (v < 100) return -((100 - v) / 65.0);          // 0 -> -1.54, 100 -> 0
-  if (v <= 200) return (v - 100) / 60.0;            // 200 -> +1.67 (obese / heavy)
-  return 1.67 + (v - 200) / 145.0;                  // 1000 -> +7.19 (extreme)
+  if (v < 100) return -((100 - v) / 100.0) * 1.15;
+  if (v <= 200) return ((v - 100) / 100.0) * 1.35;
+  return 1.35 + Math.tanh((v - 200) / 360.0) * 0.80;
+}
+
+function sliderExcessVolume(s) {
+  // Extra smooth radial volume expansion strictly for values > 200 (200 -> 0, 1000 -> 1.0)
+  const v = Number.isFinite(s) ? Math.max(0, Math.min(1000, s)) : 100;
+  if (v <= 200) return 0;
+  return Math.min(1.0, (v - 200) / 800.0);
 }
 
 export function computeMorphWeights(getVal, isMan, getSlider = null) {
@@ -294,23 +303,78 @@ export function computeMorphWeights(getVal, isMan, getSlider = null) {
     hScale = heightMap[getVal("height")] ?? 1.0;
   }
 
-  return { weights, hScale };
+  // Excess smooth radial volume boost strictly above slider 200 (zero flapping spikes!)
+  const excess = {
+    build: sliderExcessVolume(sv("build_preset")),
+    waist: sliderExcessVolume(sv("waist")),
+    hips: sliderExcessVolume(sv("hips")),
+    stomach: sliderExcessVolume(sv("stomach")),
+    bust: sliderExcessVolume(sv("bust")),
+  };
+  return { weights, hScale, excess };
 }
 
-function buildMorphedVerts(data, isMan, weights, outBuf) {
+function buildMorphedVerts(data, isMan, weights, outBuf, excess = null) {
   const src = isMan ? data.maleVerts : data.femaleVerts;
   outBuf.set(src);
   for (const [name, w] of Object.entries(weights)) {
     const m = data.morphMap[name];
     if (!m || !w) continue;
+    // Clamp linear MakeHuman morphs to their clean anatomical envelope
+    const safeW = name === "bust_inc" ? Math.min(w, 1.75) : (name === "stomach_soft" ? Math.min(w, 1.45) : Math.min(w, 2.3));
     const { count, idxs, deltas } = m;
     for (let i = 0; i < count; i++) {
       const vi = idxs[i] * 3;
       const di = i * 3;
-      outBuf[vi] += deltas[di] * w;
-      outBuf[vi + 1] += deltas[di + 1] * w;
-      outBuf[vi + 2] += deltas[di + 2] * w;
+      outBuf[vi] += deltas[di] * safeW;
+      outBuf[vi + 1] += deltas[di + 1] * safeW;
+      outBuf[vi + 2] += deltas[di + 2] * safeW;
     }
+  }
+  if (!excess) return;
+  const { build = 0, waist = 0, hips = 0, stomach = 0, bust = 0 } = excess;
+  if (build <= 0 && waist <= 0 && hips <= 0 && stomach <= 0 && bust <= 0) return;
+
+  const hNorm = isMan ? data.maleH : data.femaleH;
+  const gauss = (v, c, s) => Math.exp(-Math.pow((v - c) / s, 2));
+  for (let i = 0; i < data.nv; i++) {
+    const k = i * 3;
+    let x = outBuf[k];
+    const y = outBuf[k + 1];
+    let z = outBuf[k + 2];
+    const yn = y / hNorm;
+    // Keep head (yn > 0.87) and feet (yn < 0.08) untouched
+    if (yn > 0.87 || yn < 0.08) continue;
+
+    // Torso/belly/hip radial expansion (never sharp flaps!)
+    const inTorso = Math.abs(x) < 0.16;
+    if (build > 0 && inTorso) {
+      const wTorso = gauss(yn, 0.56, 0.19);
+      const sx = 1.0 + build * 0.42 * wTorso;
+      const sz = 1.0 + build * 0.48 * wTorso;
+      x *= sx;
+      z *= sz;
+    }
+    if (waist > 0 && inTorso) {
+      const wWaist = gauss(yn, 0.62, 0.08);
+      x *= 1.0 + waist * 0.35 * wWaist;
+      z *= 1.0 + waist * 0.32 * wWaist;
+    }
+    if (hips > 0 && inTorso) {
+      const wHip = gauss(yn, 0.51, 0.09);
+      x *= 1.0 + hips * 0.38 * wHip;
+      z *= 1.0 + hips * 0.28 * wHip;
+    }
+    if (stomach > 0 && inTorso && z > 0) {
+      const wSt = gauss(yn, 0.58, 0.085);
+      z += stomach * 0.09 * wSt * Math.min(1.0, z / 0.05);
+    }
+    if (bust > 0 && inTorso && z > 0.01) {
+      const wBu = gauss(yn, 0.725, 0.055) * gauss(Math.abs(x), 0.055, 0.045);
+      z += bust * 0.075 * wBu;
+    }
+    outBuf[k] = x;
+    outBuf[k + 2] = z;
   }
 }
 
@@ -530,11 +594,11 @@ export class HM08Viewport {
       return {};
     }
 
-    const { weights, hScale } = computeMorphWeights(getVal, isMan, getSlider);
-    const key = `${isMan ? "M" : "F"}|${JSON.stringify(weights)}`;
+    const { weights, hScale, excess } = computeMorphWeights(getVal, isMan, getSlider);
+    const key = `${isMan ? "M" : "F"}|${JSON.stringify(weights)}|${JSON.stringify(excess)}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
-      buildMorphedVerts(this.data, isMan, weights, this.morphed);
+      buildMorphedVerts(this.data, isMan, weights, this.morphed, excess);
       computeSmoothNormals(this.morphed, this.data.tris, this.data.nt, this.data.nv, this.normals);
       // Recompute live extents so extreme values up to 1000 stay cleanly framed
       let maxAbsX = 0.25, maxAbsZ = 0.16, minY = 0.0, maxY = isMan ? this.data.maleH : this.data.femaleH;
