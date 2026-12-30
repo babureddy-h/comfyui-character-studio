@@ -88,37 +88,114 @@ const MODEL_PRESETS = {
   },
 };
 
+function getWidgetValues(widget) {
+  const raw = widget?.options?.values;
+  if (typeof raw === "function") {
+    try {
+      return raw();
+    } catch {
+      return null;
+    }
+  }
+  return Array.isArray(raw) ? raw : null;
+}
+
+function resolveOptionMatch(values, target) {
+  if (!Array.isArray(values) || !values.length || target == null) return target;
+  if (values.includes(target)) return target;
+  const norm = String(target).toLowerCase();
+  const base = norm.split(/[\\/]/).pop();
+  return (
+    values.find((v) => {
+      const s = String(v).toLowerCase();
+      return s === norm || s.split(/[\\/]/).pop() === base;
+    }) ?? null
+  );
+}
+
+function setWidgetValue(node, name, value, { matchOptions = false } = {}) {
+  const w = findWidget(node, name);
+  if (!w || value == null) return false;
+  let next = value;
+  if (matchOptions) {
+    const vals = getWidgetValues(w);
+    if (vals && vals.length) {
+      const matched = resolveOptionMatch(vals, value);
+      if (matched == null) return false;
+      next = matched;
+    }
+  }
+  const prev = w.value;
+  w.value = next;
+  if (prev !== next) {
+    try {
+      w.callback?.(next, app.canvas, node, [0, 0], null);
+    } catch {}
+    try {
+      node.onWidgetChanged?.(w.name, next, prev, w);
+    } catch {}
+  }
+  return true;
+}
+
+function syncClipTypeForGraph(presetName) {
+  const nodes = app.graph?._nodes || app.graph?.nodes;
+  if (!nodes) return;
+  const resolvedPreset =
+    presetName ||
+    findWidget(
+      nodes.find((n) => n.type === "CharacterStudioFaceBuilder"),
+      "model_preset"
+    )?.value;
+  const cfg = MODEL_PRESETS[resolvedPreset];
+  const hasKreaUnet = nodes.some(
+    (n) => n.type === "UNETLoader" && /krea2/i.test(String(findWidget(n, "unet_name")?.value || ""))
+  );
+  const targetClipType = hasKreaUnet ? "krea2" : cfg?.clipType;
+  if (!targetClipType) return;
+
+  let changed = false;
+  for (const n of nodes) {
+    if (n.type === "CLIPLoader") {
+      const tw = findWidget(n, "type");
+      if (tw && tw.value !== targetClipType && (hasKreaUnet || resolvedPreset === "Krea 2 Raw (Local)")) {
+        if (setWidgetValue(n, "type", targetClipType, { matchOptions: true })) {
+          n.setDirtyCanvas?.(true, true);
+          changed = true;
+        }
+      }
+    }
+  }
+  if (changed) {
+    app.graph?.setDirtyCanvas?.(true, true);
+    app.graph?.change?.();
+  }
+}
+
 function applyModelPresetToGraph(presetName) {
   const cfg = MODEL_PRESETS[presetName];
-  if (!cfg || !app.graph?._nodes) return;
-  for (const n of app.graph._nodes) {
+  const nodes = app.graph?._nodes || app.graph?.nodes;
+  if (!cfg || !nodes) return;
+  for (const n of nodes) {
     if (n.type === "UNETLoader" && cfg.unet) {
-      const w = findWidget(n, "unet_name");
-      if (w) w.value = cfg.unet;
+      setWidgetValue(n, "unet_name", cfg.unet, { matchOptions: true });
     } else if (n.type === "CLIPLoader") {
-      const cw = findWidget(n, "clip_name");
-      const tw = findWidget(n, "type");
-      if (cw && cfg.clip) cw.value = cfg.clip;
-      if (tw && cfg.clipType) tw.value = cfg.clipType;
+      if (cfg.clip) setWidgetValue(n, "clip_name", cfg.clip, { matchOptions: true });
+      if (cfg.clipType) setWidgetValue(n, "type", cfg.clipType, { matchOptions: true });
     } else if (n.type === "VAELoader" && cfg.vae) {
-      const vw = findWidget(n, "vae_name");
-      if (vw) vw.value = cfg.vae;
+      setWidgetValue(n, "vae_name", cfg.vae, { matchOptions: true });
     } else if (n.type === "KSampler") {
-      const sw = findWidget(n, "steps");
-      const cf = findWidget(n, "cfg");
-      const sm = findWidget(n, "sampler_name");
-      const sc = findWidget(n, "scheduler");
-      if (sw) sw.value = cfg.steps;
-      if (cf) cf.value = cfg.cfg;
-      if (sm) sm.value = cfg.sampler;
-      if (sc) sc.value = cfg.scheduler;
+      setWidgetValue(n, "steps", cfg.steps);
+      setWidgetValue(n, "cfg", cfg.cfg);
+      setWidgetValue(n, "sampler_name", cfg.sampler, { matchOptions: true });
+      setWidgetValue(n, "scheduler", cfg.scheduler, { matchOptions: true });
     } else if (n.type === "CharacterStudioConditioning") {
-      const lm = findWidget(n, "latent_mode");
-      if (lm) lm.value = cfg.latentMode;
+      setWidgetValue(n, "latent_mode", cfg.latentMode, { matchOptions: true });
     }
     n.setDirtyCanvas?.(true, true);
   }
   app.graph.setDirtyCanvas?.(true, true);
+  app.graph.change?.();
 }
 
 const GEN_CAPTIONS = {
@@ -779,7 +856,10 @@ app.registerExtension({
         runBtn.type = "button";
         runBtn.className = "cs-run-btn";
         runBtn.textContent = "▶ RUN";
-        runBtn.onclick = () => app.queuePrompt?.(0, 1);
+        runBtn.onclick = () => {
+          syncClipTypeForGraph(findWidget(this, "model_preset")?.value || modelSelect.value);
+          app.queuePrompt?.(0, 1);
+        };
 
         rightCol.append(frameSec, simSec, genSec, runBtn);
         mainGrid.append(leftCol, rightCol);
@@ -1066,9 +1146,27 @@ app.registerExtension({
           });
         };
 
+        this._csSyncFromWidgets = () => {
+          nameInput.value = findWidget(this, "character_name")?.value || "";
+          notesArea.value = findWidget(this, "extra_details")?.value || "";
+          const curPreset = findWidget(this, "model_preset")?.value;
+          if (curPreset && MODEL_PRESETS[curPreset]) {
+            modelSelect.value = curPreset;
+          }
+          render();
+          setTimeout(() => syncClipTypeForGraph(modelSelect.value), 0);
+        };
+
         render();
         this.addDOMWidget("face_studio_ui", "div", root, { serialize: false });
         this.size = [Math.max(this.size[0], 680), Math.max(this.size[1], 560)];
+        return res;
+      };
+
+      const onConfigure = nodeType.prototype.onConfigure;
+      nodeType.prototype.onConfigure = function () {
+        const res = onConfigure?.apply(this, arguments);
+        this._csSyncFromWidgets?.();
         return res;
       };
     }
@@ -1352,7 +1450,10 @@ app.registerExtension({
         regenBtn.type = "button";
         regenBtn.className = "cs-run-btn";
         regenBtn.textContent = "REGENERATE";
-        regenBtn.onclick = () => app.queuePrompt?.(0, 1);
+        regenBtn.onclick = () => {
+          syncClipTypeForGraph();
+          app.queuePrompt?.(0, 1);
+        };
 
         const dlAllBtn = document.createElement("button");
         dlAllBtn.type = "button";
