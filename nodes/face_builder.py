@@ -53,6 +53,13 @@ class CharacterStudioFaceBuilder:
                         "multiline": False,
                     },
                 ),
+                "ref_filenames_json": (
+                    "STRING",
+                    {
+                        "default": "{}",
+                        "multiline": False,
+                    },
+                ),
                 "extra_details": (
                     "STRING",
                     {
@@ -109,6 +116,7 @@ class CharacterStudioFaceBuilder:
         ref5_tag,
         ref6_tag,
         ref_custom_tags_json,
+        ref_filenames_json,
         extra_details,
         targeted_edit,
         ref_image_1=None,
@@ -123,13 +131,37 @@ class CharacterStudioFaceBuilder:
         except json.JSONDecodeError:
             custom_tags = {}
 
+        try:
+            ref_filenames = json.loads(ref_filenames_json) if ref_filenames_json.strip() else {}
+        except json.JSONDecodeError:
+            ref_filenames = {}
+
+        def _load_input_image(fname: str):
+            if not fname:
+                return None
+            import os
+            import numpy as np
+            import torch
+            from PIL import Image, ImageOps
+            try:
+                import folder_paths
+                base_dir = folder_paths.get_input_directory()
+            except ImportError:
+                base_dir = os.path.join(os.getcwd(), "input")
+            path = os.path.join(base_dir, fname)
+            if not os.path.isfile(path):
+                return None
+            pil = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+            arr = np.asarray(pil, dtype=np.float32) / 255.0
+            return torch.from_numpy(arr).unsqueeze(0)
+
         slots = [
-            (1, ref_image_1, ref1_tag),
-            (2, ref_image_2, ref2_tag),
-            (3, ref_image_3, ref3_tag),
-            (4, ref_image_4, ref4_tag),
-            (5, ref_image_5, ref5_tag),
-            (6, ref_image_6, ref6_tag),
+            (1, ref_image_1 if ref_image_1 is not None else _load_input_image(ref_filenames.get("1", "")), ref1_tag),
+            (2, ref_image_2 if ref_image_2 is not None else _load_input_image(ref_filenames.get("2", "")), ref2_tag),
+            (3, ref_image_3 if ref_image_3 is not None else _load_input_image(ref_filenames.get("3", "")), ref3_tag),
+            (4, ref_image_4 if ref_image_4 is not None else _load_input_image(ref_filenames.get("4", "")), ref4_tag),
+            (5, ref_image_5 if ref_image_5 is not None else _load_input_image(ref_filenames.get("5", "")), ref5_tag),
+            (6, ref_image_6 if ref_image_6 is not None else _load_input_image(ref_filenames.get("6", "")), ref6_tag),
         ]
 
         active_refs = []

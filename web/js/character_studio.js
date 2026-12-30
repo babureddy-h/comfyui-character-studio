@@ -472,6 +472,7 @@ app.registerExtension({
           "ref5_tag",
           "ref6_tag",
           "ref_custom_tags_json",
+          "ref_filenames_json",
           "extra_details",
           "targeted_edit",
         ]);
@@ -531,6 +532,8 @@ app.registerExtension({
           }
           const cw = findWidget(this, "ref_custom_tags_json");
           if (cw) cw.value = "{}";
+          const fw = findWidget(this, "ref_filenames_json");
+          if (fw) fw.value = "{}";
           render();
         };
         refHead.appendChild(clearAllBtn);
@@ -657,14 +660,23 @@ app.registerExtension({
             const resp = await api.fetchApi("/upload/image", { method: "POST", body: fd });
             if (resp.ok) {
               const data = await resp.json();
-              const inp = this.inputs?.find((x) => x.name === `ref_image_${i}`);
-              if (inp && inp.link != null) {
-                const link = app.graph.links[inp.link];
-                const srcNode = link ? app.graph.getNodeById(link.origin_id) : null;
-                const imgW = srcNode ? findWidget(srcNode, "image") : null;
-                if (imgW && data.name) {
-                  imgW.value = data.name;
-                  srcNode.setDirtyCanvas?.(true, true);
+              if (data.name) {
+                const fw = findWidget(this, "ref_filenames_json");
+                if (fw) {
+                  let fmap = {};
+                  try { fmap = JSON.parse(fw.value || "{}"); } catch {}
+                  fmap[String(i)] = data.name;
+                  fw.value = JSON.stringify(fmap);
+                }
+                const inp = this.inputs?.find((x) => x.name === `ref_image_${i}`);
+                if (inp && inp.link != null) {
+                  const link = app.graph.links[inp.link];
+                  const srcNode = link ? app.graph.getNodeById(link.origin_id) : null;
+                  const imgW = srcNode ? findWidget(srcNode, "image") : null;
+                  if (imgW) {
+                    imgW.value = data.name;
+                    srcNode.setDirtyCanvas?.(true, true);
+                  }
                 }
               }
             }
