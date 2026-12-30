@@ -1200,7 +1200,9 @@ app.registerExtension({
 
         render();
         this.addDOMWidget("face_studio_ui", "div", root, { serialize: false });
-        this.size = [Math.max(this.size[0], 680), Math.max(this.size[1], 560)];
+        const targetW = Math.max(this.size[0], 720);
+        const targetH = Math.max(this.size[1], 620);
+        this.setSize ? this.setSize([targetW, targetH]) : (this.size = [targetW, targetH]);
         return res;
       };
 
@@ -1212,79 +1214,81 @@ app.registerExtension({
       };
     }
 
-    // ==================== 02. BODY BUILDER (GhostAI 3-Column Studio UI) ====================
+    // ==================== 02. BODY BUILDER (GhostAI 3-Column Studio UI + 360° 3D Wireframe) ====================
     if (nodeData.name === "CharacterStudioBodyBuilder") {
       const BODY_CALLOUTS = {
         height: {
           label: "HEIGHT",
           side: "left",
-          top: "14%",
           options: ["Auto", '5\'0" (152 cm)', '5\'2" (157 cm)', '5\'4" (163 cm)', '5\'6" (168 cm)', '5\'8" (173 cm)', '5\'10" (178 cm)', '6\'0" (183 cm)'],
-          dot: [78, 22],
-          lineFrom: [58, 38],
+          anchor3d: [-0.04, 0.06, 0.05],
         },
         build_preset: {
           label: "BUILD",
           side: "left",
-          top: "33%",
           options: ["Fit-curvy", "Slim", "Athletic / Fit", "Curvy / Hourglass", "Soft / Average", "Muscular", "Petite", "Tall & Slender", "Custom"],
-          dot: [108, 72],
-          lineFrom: [58, 86],
+          anchor3d: [-0.11, 0.25, 0.05],
+        },
+        shoulders: {
+          label: "SHOULDERS",
+          side: "left",
+          options: ["Auto", "Narrow", "Balanced", "Broad", "Very broad"],
+          anchor3d: [-0.17, 0.19, 0.01],
         },
         waist: {
           label: "WAIST",
           side: "left",
-          top: "52%",
           options: ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"],
-          dot: [118, 114],
-          lineFrom: [58, 130],
+          anchor3d: [-0.10, 0.41, 0.04],
         },
         hips: {
           label: "HIPS",
           side: "left",
-          top: "69%",
           options: ["Auto", "Narrow", "Balanced", "Wide", "Curvy"],
-          dot: [112, 146],
-          lineFrom: [58, 168],
+          anchor3d: [-0.14, 0.52, 0.02],
         },
         thighs: {
           label: "THIGHS",
           side: "left",
-          top: "85%",
           options: ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"],
-          dot: [114, 186],
-          lineFrom: [58, 204],
+          anchor3d: [-0.09, 0.65, 0.04],
         },
         bust: {
           label: "BUST",
           manLabel: "CHEST",
           side: "right",
-          top: "37%",
           options: ["Auto", "Small", "Medium", "Full", "Very full"],
-          dot: [152, 86],
-          lineFrom: [202, 86],
+          anchor3d: [0.08, 0.28, 0.09],
         },
         stomach: {
           label: "STOMACH",
           side: "right",
-          top: "54%",
           options: ["Auto", "Flat", "Toned", "Defined abs", "Soft"],
-          dot: [135, 118],
-          lineFrom: [202, 126],
+          anchor3d: [0.04, 0.44, 0.08],
         },
         glutes: {
           label: "GLUTES",
           side: "right",
-          top: "71%",
           options: ["Auto", "Slim", "Toned", "Sculpted", "Full"],
-          dot: [160, 152],
-          lineFrom: [202, 166],
+          anchor3d: [0.08, 0.54, -0.09],
+        },
+        arms: {
+          label: "ARMS",
+          side: "right",
+          options: ["Auto", "Slender", "Toned", "Athletic", "Muscular"],
+          anchor3d: [0.21, 0.30, 0.0],
+        },
+        calves: {
+          label: "CALVES",
+          side: "right",
+          options: ["Auto", "Slim", "Toned", "Athletic", "Muscular"],
+          anchor3d: [0.07, 0.83, -0.03],
         },
       };
 
       const BODY_FRAME_PRESETS = [
-        { label: "9:16", value: "9:16 Vertical (768x1344)", w: 768, h: 1344, ratio: [9, 16] },
-        { label: "3:4", value: "3:4 Portrait (896x1152)", w: 896, h: 1152, ratio: [3, 4] },
+        { label: "9:16", value: "9:16 Vertical (1536x2720)", w: 1536, h: 2720, ratio: [9, 16] },
+        { label: "3:4", value: "3:4 Portrait (1792x2368)", w: 1792, h: 2368, ratio: [3, 4] },
       ];
 
       const BODY_GEN_CAPTIONS = {
@@ -1293,6 +1297,309 @@ app.registerExtension({
         3: "THREE RENDERS",
         4: "FOUR RENDERS",
       };
+
+      function getBodyDeformParams(node, isMan) {
+        const val = (k) => String(findWidget(node, k)?.value || "Auto");
+        const heightMap = {
+          Auto: 1.0,
+          '5\'0" (152 cm)': 0.91,
+          '5\'2" (157 cm)': 0.94,
+          '5\'4" (163 cm)': 0.97,
+          '5\'6" (168 cm)': 1.0,
+          '5\'8" (173 cm)': 1.03,
+          '5\'10" (178 cm)': 1.06,
+          '6\'0" (183 cm)': 1.09,
+        };
+        const buildMap = {
+          Slim: 0.88,
+          Petite: 0.85,
+          "Tall & Slender": 0.90,
+          "Fit-curvy": 1.0,
+          "Athletic / Fit": 1.04,
+          "Curvy / Hourglass": 1.06,
+          "Soft / Average": 1.07,
+          Muscular: 1.14,
+          Custom: 1.0,
+        };
+        const shoulderMap = { Auto: isMan ? 1.16 : 0.96, Narrow: 0.84, Balanced: 1.0, Broad: 1.16, "Very broad": 1.28 };
+        const waistMap = { Auto: isMan ? 1.02 : 0.88, "Very slim": 0.72, Slim: 0.82, Defined: 0.92, Average: 1.05, Soft: 1.18 };
+        const hipsMap = { Auto: isMan ? 0.90 : 1.06, Narrow: 0.84, Balanced: 0.96, Wide: 1.14, Curvy: 1.24 };
+        const thighMap = { Auto: 1.0, Slender: 0.82, Toned: 0.94, Athletic: 1.05, Curvy: 1.16, Thick: 1.26 };
+        const bustMap = { Auto: 1.0, Small: 0.65, Medium: 1.0, Full: 1.28, "Very full": 1.52 };
+        const stomachMap = { Auto: 0.0, Flat: -0.01, Toned: 0.0, "Defined abs": 0.008, Soft: 0.036 };
+        const gluteMap = { Auto: isMan ? 0.84 : 1.05, Slim: 0.76, Toned: 0.95, Sculpted: 1.12, Full: 1.32 };
+        const armMap = { Auto: isMan ? 1.10 : 0.94, Slender: 0.80, Toned: 0.95, Athletic: 1.10, Muscular: 1.28 };
+        const calfMap = { Auto: isMan ? 1.06 : 0.96, Slim: 0.82, Toned: 0.96, Athletic: 1.10, Muscular: 1.26 };
+
+        const b = buildMap[val("build_preset")] ?? 1.0;
+        return {
+          isMan,
+          heightScale: heightMap[val("height")] ?? 1.0,
+          buildScale: b,
+          shoulders: (shoulderMap[val("shoulders")] ?? 1.0) * (0.94 + 0.06 * b),
+          waist: (waistMap[val("waist")] ?? 0.94) * (0.85 + 0.15 * b),
+          hips: (hipsMap[val("hips")] ?? 1.0) * (0.88 + 0.12 * b),
+          thighs: (thighMap[val("thighs")] ?? 1.0) * (0.86 + 0.14 * b),
+          bust: bustMap[val("bust")] ?? 1.0,
+          stomach: stomachMap[val("stomach")] ?? 0.0,
+          glutes: (gluteMap[val("glutes")] ?? 1.0) * (0.90 + 0.10 * b),
+          arms: (armMap[val("arms")] ?? 1.0) * (0.85 + 0.15 * b),
+          calves: (calfMap[val("calves")] ?? 1.0) * (0.86 + 0.14 * b),
+        };
+      }
+
+      function renderWireframeHuman3D(canvas, p, yawDeg, pitchDeg, callouts) {
+        const rect = canvas.getBoundingClientRect();
+        const cw = Math.max(180, Math.round(rect.width || 240));
+        const ch = Math.max(260, Math.round(rect.height || 340));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
+          canvas.width = cw * dpr;
+          canvas.height = ch * dpr;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+
+        const yaw = (yawDeg * Math.PI) / 180;
+        const pitch = (pitchDeg * Math.PI) / 180;
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+        const baseScale = Math.min(cw * 1.42, ch * 0.87) * p.heightScale;
+        const cx = cw * 0.5;
+        const cy = ch * 0.505;
+        const fov = 3.2;
+
+        const proj = (x, y, z) => {
+          const y0 = y - 0.5;
+          const x1 = x * cosY + z * sinY;
+          const z1 = -x * sinY + z * cosY;
+          const y2 = y0 * cosP - z1 * sinP;
+          const z2 = y0 * sinP + z1 * cosP;
+          const k = fov / (fov - z2);
+          return {
+            x: cx + x1 * baseScale * k,
+            y: cy + y2 * baseScale * k,
+            z: z2,
+          };
+        };
+
+        const smooth = (t) => {
+          const c = Math.max(0, Math.min(1, t));
+          return c * c * (3 - 2 * c);
+        };
+        const gauss = (v, center, width) => Math.exp(-Math.pow((v - center) / width, 2));
+
+        const drawTube = (rings, segs, closedEnds = false) => {
+          const projected = rings.map((ring) => ring.map((pt) => proj(pt[0], pt[1], pt[2])));
+          for (let r = 0; r < projected.length; r++) {
+            const ring = projected[r];
+            for (let i = 0; i < segs; i++) {
+              const a = ring[i];
+              const b = ring[(i + 1) % segs];
+              const depth = (a.z + b.z) * 0.5;
+              const alpha = Math.max(0.14, Math.min(0.82, 0.42 + depth * 1.65));
+              ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+              ctx.lineWidth = depth > 0.02 ? 1.05 : 0.72;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+          }
+          for (let i = 0; i < segs; i++) {
+            for (let r = 0; r < projected.length - 1; r++) {
+              const a = projected[r][i];
+              const b = projected[r + 1][i];
+              const depth = (a.z + b.z) * 0.5;
+              const alpha = Math.max(0.12, Math.min(0.76, 0.36 + depth * 1.55));
+              ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
+              ctx.lineWidth = depth > 0.02 ? 0.95 : 0.65;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+          }
+          if (closedEnds && projected.length > 0) {
+            const topRing = projected[0];
+            for (let i = 0; i < segs; i += 2) {
+              const opp = topRing[(i + segs / 2) % segs];
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+              ctx.lineWidth = 0.7;
+              ctx.beginPath();
+              ctx.moveTo(topRing[i].x, topRing[i].y);
+              ctx.lineTo(opp.x, opp.y);
+              ctx.stroke();
+            }
+          }
+        };
+
+        // 1. Head + Neck + Torso
+        const bodySegs = 22;
+        const bodyY = [
+          0.018, 0.032, 0.052, 0.075, 0.098, 0.118, 0.132, 0.152,
+          0.175, 0.205, 0.240, 0.275, 0.312, 0.352, 0.392, 0.430,
+          0.468, 0.504, 0.534, 0.560,
+        ];
+        const torsoRings = bodyY.map((y) => {
+          const ring = [];
+          for (let i = 0; i < bodySegs; i++) {
+            const ang = (i / bodySegs) * Math.PI * 2;
+            const c = Math.cos(ang);
+            const s = Math.sin(ang);
+
+            let rx = 0.05;
+            let rz = 0.05;
+            let zOff = 0.0;
+
+            if (y < 0.125) {
+              const ht = (y - 0.068) / 0.055;
+              const oval = Math.sqrt(Math.max(0.12, 1 - ht * ht * 0.92));
+              const jawTaper = y > 0.082 ? 1 - smooth((y - 0.082) / 0.04) * (p.isMan ? 0.22 : 0.35) : 1;
+              rx = (p.isMan ? 0.062 : 0.056) * oval * jawTaper;
+              rz = (p.isMan ? 0.070 : 0.064) * oval;
+              if (s > 0.5 && y > 0.06 && y < 0.105) rz += 0.010;
+            } else if (y < 0.165) {
+              rx = p.isMan ? 0.044 : 0.036;
+              rz = p.isMan ? 0.046 : 0.038;
+            } else {
+              const shW = (p.isMan ? 0.175 : 0.145) * p.shoulders;
+              const chW = (p.isMan ? 0.142 : 0.122) * (0.65 + 0.35 * p.shoulders);
+              const waW = (p.isMan ? 0.114 : 0.092) * p.waist;
+              const hiW = (p.isMan ? 0.124 : 0.146) * p.hips;
+
+              if (y < 0.24) {
+                const t = smooth((y - 0.165) / 0.075);
+                rx = 0.045 + (shW - 0.045) * t;
+                rz = 0.045 + (0.068 - 0.045) * t;
+              } else if (y < 0.395) {
+                const t = smooth((y - 0.24) / 0.155);
+                rx = shW * (1 - t * 0.18) * (1 - t) + waW * t;
+                if (y < 0.31) rx = Math.max(rx, chW * (1 - 0.15 * t));
+                rz = 0.068 + (0.058 * p.waist - 0.068) * t;
+              } else {
+                const t = smooth((y - 0.395) / 0.165);
+                rx = waW + (hiW - waW) * t;
+                rz = 0.058 * p.waist + (0.072 * (0.7 + 0.3 * p.hips) - 0.058 * p.waist) * t;
+              }
+
+              if (s > 0.12) {
+                if (!p.isMan) {
+                  const bustY = gauss(y, 0.275, 0.045);
+                  const twin = Math.pow(Math.abs(c), 0.7) * 0.55 + 0.45 * (1 - Math.abs(c));
+                  const cleft = 1 - 0.38 * Math.exp(-Math.pow(c / 0.22, 2));
+                  zOff += s * bustY * cleft * twin * 0.052 * p.bust;
+                } else {
+                  const pecY = gauss(y, 0.260, 0.048);
+                  zOff += s * pecY * 0.030 * p.bust;
+                }
+              }
+
+              if (s > 0.2) {
+                const stomY = gauss(y, 0.435, 0.052);
+                zOff += s * stomY * p.stomach;
+              }
+
+              if (s < -0.15) {
+                const gluteY = gauss(y, 0.528, 0.048);
+                const cleft = 1 - 0.28 * Math.exp(-Math.pow(c / 0.24, 2));
+                zOff += s * gluteY * cleft * (p.isMan ? 0.032 : 0.048) * p.glutes;
+              }
+
+              if (y > 0.535) {
+                const pt = smooth((y - 0.535) / 0.03);
+                rx *= 1 - pt * 0.22;
+                rz *= 1 - pt * 0.25;
+              }
+            }
+
+            ring.push([rx * c, y, rz * s + zOff]);
+          }
+          return ring;
+        });
+        drawTube(torsoRings, bodySegs, true);
+
+        // 2. Left & Right Legs
+        const legSegs = 12;
+        const legY = [0.535, 0.575, 0.625, 0.675, 0.725, 0.765, 0.805, 0.855, 0.905, 0.955, 0.988];
+        [-1, 1].forEach((side) => {
+          const legRings = legY.map((y) => {
+            const hipCenterX = side * (p.isMan ? 0.070 : 0.078) * (0.7 + 0.3 * p.hips);
+            const ankleCenterX = side * 0.068;
+            const tLeg = smooth((y - 0.535) / 0.453);
+            const cxLeg = hipCenterX + (ankleCenterX - hipCenterX) * tLeg;
+
+            let r = 0.048;
+            let zShift = 0.0;
+            if (y < 0.735) {
+              const tt = smooth((y - 0.535) / 0.20);
+              const topR = (p.isMan ? 0.060 : 0.066) * p.thighs;
+              const kneeR = 0.038 * (0.85 + 0.15 * p.thighs);
+              r = topR + (kneeR - topR) * tt;
+            } else if (y < 0.775) {
+              r = 0.038;
+            } else if (y < 0.96) {
+              const calfCurve = gauss(y, 0.825, 0.055);
+              r = (0.024 + calfCurve * 0.022 * p.calves) * (y > 0.93 ? 0.82 : 1.0);
+              zShift = -calfCurve * 0.012 * p.calves;
+            } else {
+              r = 0.026;
+              zShift = 0.026;
+            }
+
+            const ring = [];
+            for (let i = 0; i < legSegs; i++) {
+              const ang = (i / legSegs) * Math.PI * 2;
+              const rz = y > 0.965 ? r * 1.9 : r * 1.04;
+              ring.push([cxLeg + r * Math.cos(ang), y, zShift + rz * Math.sin(ang)]);
+            }
+            return ring;
+          });
+          drawTube(legRings, legSegs, false);
+        });
+
+        // 3. Left & Right Arms
+        const armSegs = 10;
+        const armT = [0.0, 0.14, 0.30, 0.48, 0.66, 0.84, 1.0];
+        const shX = (p.isMan ? 0.168 : 0.140) * p.shoulders;
+        [-1, 1].forEach((side) => {
+          const armRings = armT.map((t) => {
+            const y = 0.188 + t * 0.345;
+            const elbowOut = Math.sin(t * Math.PI) * 0.022;
+            const cxArm = side * (shX + t * 0.055 + elbowOut);
+            const czArm = -0.01 + Math.sin(t * Math.PI) * 0.012;
+            const bicep = gauss(t, 0.28, 0.20) * 0.011;
+            const forearm = gauss(t, 0.65, 0.18) * 0.007;
+            const r = (t > 0.88 ? 0.020 : 0.024 + bicep + forearm) * p.arms;
+
+            const ring = [];
+            for (let i = 0; i < armSegs; i++) {
+              const ang = (i / armSegs) * Math.PI * 2;
+              ring.push([cxArm + r * Math.cos(ang), y, czArm + r * 1.05 * Math.sin(ang)]);
+            }
+            return ring;
+          });
+          drawTube(armRings, armSegs, false);
+        });
+
+        const projectedAnchors = {};
+        Object.entries(callouts).forEach(([k, cfg]) => {
+          const [ax, ay, az] = cfg.anchor3d;
+          let sx = ax;
+          let sz = az;
+          if (k === "shoulders") sx = ax * p.shoulders;
+          if (k === "waist") sx = ax * p.waist;
+          if (k === "hips") sx = ax * p.hips;
+          if (k === "thighs") sx = ax * p.thighs;
+          if (k === "arms") sx = (p.isMan ? 0.22 : 0.19) * p.shoulders;
+          if (k === "glutes") sz = az * p.glutes;
+          if (k === "bust") sz = az * (0.7 + 0.3 * p.bust);
+          projectedAnchors[k] = proj(sx, ay, sz);
+        });
+        return projectedAnchors;
+      }
 
       const onNodeCreated = nodeType.prototype.onNodeCreated;
       nodeType.prototype.onNodeCreated = function () {
@@ -1307,12 +1614,15 @@ app.registerExtension({
           "num_generations",
           "height",
           "build_preset",
+          "shoulders",
           "waist",
           "hips",
           "thighs",
           "bust",
           "stomach",
           "glutes",
+          "arms",
+          "calves",
           "outfit",
           "notes",
           "body_notes",
@@ -1321,6 +1631,11 @@ app.registerExtension({
 
         let facePreviewUrl = null;
         let openCalloutKey = null;
+        let yawDeg = 0;
+        let pitchDeg = 6;
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
 
         const root = document.createElement("div");
         root.className = "cs-root";
@@ -1374,7 +1689,7 @@ app.registerExtension({
 
         const modelSelect = document.createElement("select");
         modelSelect.className = "cs-mode-btn";
-        modelSelect.style.maxWidth = "138px";
+        modelSelect.style.maxWidth = "148px";
         Object.keys(MODEL_PRESETS).forEach((m) => {
           const opt = document.createElement("option");
           opt.value = m;
@@ -1392,7 +1707,7 @@ app.registerExtension({
 
         // ---- 3-COLUMN MAIN GRID ----
         const main3 = document.createElement("div");
-        main3.style.cssText = "display:grid;grid-template-columns:170px 1fr 196px;gap:12px;align-items:stretch;";
+        main3.style.cssText = "display:grid;grid-template-columns:168px 1fr 196px;gap:12px;align-items:stretch;";
 
         // -- LEFT COL: 01 CHARACTER, 02 OUTFIT, 03 NOTES --
         const leftCol = document.createElement("div");
@@ -1472,13 +1787,13 @@ app.registerExtension({
 
         leftCol.append(charHead, charCard, outfitHead, outfitIn, notesHead, notesIn);
 
-        // -- CENTER COL: 04 BODY + GLOWING SILHOUETTE + 8 CALLOUTS --
+        // -- CENTER COL: 04 BODY + 360° 3D WIREFRAME + 11 CALLOUTS --
         const centerCol = document.createElement("div");
-        centerCol.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+        centerCol.style.cssText = "display:flex;flex-direction:column;gap:8px;min-width:0;";
 
         const bodyHead = document.createElement("div");
         bodyHead.className = "cs-sec-head";
-        bodyHead.innerHTML = `<span class="cs-sec-label">04 BODY</span>`;
+        bodyHead.innerHTML = `<span class="cs-sec-label">04 BODY</span><span style="font-size:8px;color:#38bdf8;letter-spacing:0.08em;margin-left:8px;">360° WIREFRAME</span>`;
         const resetBtn = document.createElement("button");
         resetBtn.type = "button";
         resetBtn.className = "cs-clear-all";
@@ -1487,17 +1802,22 @@ app.registerExtension({
           const defaults = {
             height: "Auto",
             build_preset: "Fit-curvy",
+            shoulders: "Auto",
             waist: "Auto",
             hips: "Wide",
             thighs: "Auto",
             bust: "Auto",
             stomach: "Auto",
             glutes: "Auto",
+            arms: "Auto",
+            calves: "Auto",
           };
           Object.entries(defaults).forEach(([k, v]) => {
             const w = findWidget(this, k);
             if (w) w.value = v;
           });
+          yawDeg = 0;
+          pitchDeg = 6;
           openCalloutKey = null;
           renderBody();
         };
@@ -1505,64 +1825,49 @@ app.registerExtension({
 
         const bodyStage = document.createElement("div");
         bodyStage.style.cssText =
-          "position:relative;flex:1;min-height:330px;background:radial-gradient(#1f222d 1px, #0a0b0f 1px);background-size:12px 12px;border:1px solid #242733;border-radius:8px;overflow:hidden;";
+          "position:relative;height:408px;border:1px solid #222634;border-radius:8px;background:radial-gradient(circle at 50% 48%, rgba(56,189,248,0.12), rgba(10,12,18,0.98) 72%), radial-gradient(#1f2636 1px, transparent 1px);background-size:100% 100%, 14px 14px;overflow:visible;display:grid;grid-template-columns:96px 1fr 96px;gap:4px;padding:8px;box-sizing:border-box;";
+        bodyStage.onclick = () => {
+          if (openCalloutKey) {
+            openCalloutKey = null;
+            renderBody();
+          }
+        };
+
+        const leftCardsCol = document.createElement("div");
+        leftCardsCol.style.cssText = "display:flex;flex-direction:column;justify-content:space-between;z-index:3;gap:4px;";
+        const canvasWrap = document.createElement("div");
+        canvasWrap.style.cssText = "position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;";
+        const rightCardsCol = document.createElement("div");
+        rightCardsCol.style.cssText = "display:flex;flex-direction:column;justify-content:space-around;z-index:3;gap:6px;";
+
+        const wireCanvas = document.createElement("canvas");
+        wireCanvas.style.cssText = "width:100%;height:352px;cursor:grab;display:block;touch-action:none;";
+
+        const angleBar = document.createElement("div");
+        angleBar.style.cssText = "display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px;z-index:4;";
+        const angleBadge = document.createElement("span");
+        angleBadge.style.cssText = "font-size:8.5px;color:#38bdf8;font-weight:700;letter-spacing:0.06em;margin-right:4px;";
+
+        [0, 45, 90, 180, 270].forEach((deg) => {
+          const ab = document.createElement("button");
+          ab.type = "button";
+          ab.textContent = `${deg}°`;
+          ab.style.cssText = "background:#111520;border:1px solid #263044;color:#94a3b8;font-size:8px;font-weight:700;border-radius:4px;padding:2px 6px;cursor:pointer;";
+          ab.onclick = (e) => {
+            e.stopPropagation();
+            yawDeg = deg;
+            renderWireAndLines();
+          };
+          angleBar.appendChild(ab);
+        });
+        angleBar.prepend(angleBadge);
+        canvasWrap.append(wireCanvas, angleBar);
 
         const svgNS = "http://www.w3.org/2000/svg";
-        const svg = document.createElementNS(svgNS, "svg");
-        svg.setAttribute("viewBox", "0 0 260 250");
-        svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";
+        const overlaySvg = document.createElementNS(svgNS, "svg");
+        overlaySvg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;";
 
-        const defs = document.createElementNS(svgNS, "defs");
-        defs.innerHTML = `
-          <filter id="csGlow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="4" result="blur"/>
-            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <radialGradient id="csBodyFill" cx="50%" cy="40%" r="60%">
-            <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.55"/>
-            <stop offset="100%" stop-color="#64748b" stop-opacity="0.18"/>
-          </radialGradient>
-        `;
-        svg.appendChild(defs);
-
-        // Height ruler line on left
-        const ruler = document.createElementNS(svgNS, "g");
-        ruler.innerHTML = `
-          <line x1="76" y1="22" x2="76" y2="232" stroke="#475569" stroke-width="1"/>
-          <line x1="71" y1="22" x2="81" y2="22" stroke="#64748b" stroke-width="1"/>
-          <line x1="71" y1="232" x2="81" y2="232" stroke="#64748b" stroke-width="1"/>
-        `;
-        svg.appendChild(ruler);
-
-        const silGroup = document.createElementNS(svgNS, "g");
-        silGroup.classList.add("cs-morph");
-        silGroup.style.transformOrigin = "135px 232px";
-        const silHead = document.createElementNS(svgNS, "ellipse");
-        silHead.setAttribute("cx", "135");
-        silHead.setAttribute("cy", "26");
-        silHead.setAttribute("rx", "9");
-        silHead.setAttribute("ry", "11");
-        silHead.setAttribute("fill", "url(#csBodyFill)");
-        silHead.setAttribute("stroke", "#e2e8f0");
-        silHead.setAttribute("stroke-width", "1.4");
-        silHead.setAttribute("filter", "url(#csGlow)");
-
-        const silBody = document.createElementNS(svgNS, "path");
-        silBody.classList.add("cs-morph");
-        silBody.setAttribute("fill", "url(#csBodyFill)");
-        silBody.setAttribute("stroke", "#e2e8f0");
-        silBody.setAttribute("stroke-width", "1.4");
-        silBody.setAttribute("filter", "url(#csGlow)");
-        silGroup.append(silHead, silBody);
-        svg.appendChild(silGroup);
-
-        const connectorsGroup = document.createElementNS(svgNS, "g");
-        svg.appendChild(connectorsGroup);
-        bodyStage.appendChild(svg);
-
-        const calloutLayer = document.createElement("div");
-        calloutLayer.style.cssText = "position:absolute;inset:0;pointer-events:none;";
-        bodyStage.appendChild(calloutLayer);
+        bodyStage.append(leftCardsCol, canvasWrap, rightCardsCol, overlaySvg);
 
         const bodyNotesArea = document.createElement("textarea");
         bodyNotesArea.className = "cs-notes";
@@ -1620,80 +1925,87 @@ app.registerExtension({
         main3.append(leftCol, centerCol, rightCol);
         root.append(topbar, main3);
 
-        const computeSilhouettePath = () => {
-          const g = findWidget(this, "gender")?.value || "WOMAN";
-          const b = findWidget(this, "build_preset")?.value || "Fit-curvy";
-          const w = findWidget(this, "waist")?.value || "Auto";
-          const h = findWidget(this, "hips")?.value || "Wide";
-          const t = findWidget(this, "thighs")?.value || "Auto";
-          const bu = findWidget(this, "bust")?.value || "Auto";
-          const gl = findWidget(this, "glutes")?.value || "Auto";
+        let cardRefs = {};
 
-          let sh = g === "MAN" ? 27 : 22;
-          let chest = g === "MAN" ? 21 : 18;
-          let wa = g === "MAN" ? 18 : 13;
-          let hi = g === "MAN" ? 18 : 23;
-          let th = g === "MAN" ? 10.5 : 11;
+        const renderWireAndLines = () => {
+          const isMan = (findWidget(this, "gender")?.value || "WOMAN") === "MAN";
+          const deform = getBodyDeformParams(this, isMan);
+          const normYaw = ((Math.round(yawDeg) % 360) + 360) % 360;
+          angleBadge.textContent = `${normYaw}°`;
 
-          if (b === "Slim" || b === "Petite" || b === "Tall & Slender") { sh -= 2; chest -= 2; wa -= 2; hi -= 3; th -= 1.5; }
-          if (b === "Curvy / Hourglass") { wa -= 2; hi += 4; chest += 3; th += 2; }
-          if (b === "Muscular" || b === "Athletic / Fit") { sh += 3; chest += 2; th += 1; }
+          const anchors = renderWireframeHuman3D(wireCanvas, deform, yawDeg, pitchDeg, BODY_CALLOUTS);
+          const stageRect = bodyStage.getBoundingClientRect();
+          const canvasRect = wireCanvas.getBoundingClientRect();
 
-          if (w === "Very slim") wa -= 2.5;
-          else if (w === "Slim") wa -= 1;
-          else if (w === "Average" || w === "Soft") wa += 3.5;
+          overlaySvg.innerHTML = "";
+          if (stageRect.width > 0 && canvasRect.width > 0) {
+            const offX = canvasRect.left - stageRect.left;
+            const offY = canvasRect.top - stageRect.top;
+            Object.entries(BODY_CALLOUTS).forEach(([key, cfg]) => {
+              const cardEl = cardRefs[key];
+              const pt = anchors[key];
+              if (!cardEl || !pt) return;
+              const cr = cardEl.getBoundingClientRect();
+              const x1 = cfg.side === "left" ? cr.right - stageRect.left : cr.left - stageRect.left;
+              const y1 = cr.top - stageRect.top + cr.height * 0.5;
+              const x2 = offX + pt.x;
+              const y2 = offY + pt.y;
 
-          if (h === "Narrow") hi -= 3;
-          else if (h === "Wide" || h === "Curvy") hi += 3.5;
+              const wVal = String(findWidget(this, key)?.value || "Auto");
+              const isSet = wVal !== "Auto";
 
-          if (gl === "Sculpted" || gl === "Full") hi += 1.5;
+              const line = document.createElementNS(svgNS, "line");
+              line.setAttribute("x1", x1.toFixed(1));
+              line.setAttribute("y1", y1.toFixed(1));
+              line.setAttribute("x2", x2.toFixed(1));
+              line.setAttribute("y2", y2.toFixed(1));
+              line.setAttribute("stroke", isSet ? "#38bdf8" : "rgba(56, 189, 248, 0.35)");
+              line.setAttribute("stroke-width", isSet ? "1.2" : "0.85");
 
-          if (bu === "Small") chest -= 2.5;
-          else if (bu === "Full" || bu === "Very full") chest += 3;
-
-          if (t === "Slender") th -= 1.5;
-          else if (t === "Curvy" || t === "Thick") th += 2.5;
-
-          const cx = 135;
-          return [
-            `M ${cx - 4} 37`,
-            `L ${cx - sh} 46`,
-            // Left arm
-            `L ${cx - sh - 16} 118`,
-            `L ${cx - sh - 11} 120`,
-            `L ${cx - sh + 2} 66`,
-            // Torso left
-            `C ${cx - chest} 78, ${cx - wa} 98, ${cx - wa} 114`,
-            `C ${cx - wa} 126, ${cx - hi} 134, ${cx - hi} 150`,
-            `C ${cx - hi} 166, ${cx - th - 4} 182, ${cx - th - 2} 198`,
-            `L ${cx - 9} 232`,
-            `L ${cx - 4} 232`,
-            `L ${cx - 2} 166`,
-            `Q ${cx} 160, ${cx + 2} 166`,
-            `L ${cx + 4} 232`,
-            `L ${cx + 9} 232`,
-            `L ${cx + th + 2} 198`,
-            `C ${cx + th + 4} 182, ${cx + hi} 166, ${cx + hi} 150`,
-            `C ${cx + hi} 134, ${cx + wa} 126, ${cx + wa} 114`,
-            `C ${cx + wa} 98, ${cx + chest} 78, ${cx + sh - 2} 66`,
-            // Right arm
-            `L ${cx + sh + 11} 120`,
-            `L ${cx + sh + 16} 118`,
-            `L ${cx + sh} 46`,
-            `L ${cx + 4} 37`,
-            "Z",
-          ].join(" ");
+              const dot = document.createElementNS(svgNS, "circle");
+              dot.setAttribute("cx", x2.toFixed(1));
+              dot.setAttribute("cy", y2.toFixed(1));
+              dot.setAttribute("r", isSet ? "3.2" : "2.4");
+              dot.setAttribute("fill", isSet ? "#38bdf8" : "#64748b");
+              overlaySvg.append(line, dot);
+            });
+          }
         };
 
-        const renderBody = () => {
-          const gVal = findWidget(this, "gender")?.value || "WOMAN";
-          const mVal = findWidget(this, "mode")?.value || "CREATE";
-          womanBtn.classList.toggle("active", gVal === "WOMAN");
-          manBtn.classList.toggle("active", gVal === "MAN");
-          createBtn.classList.toggle("active", mVal === "CREATE");
-          editBtn.classList.toggle("active", mVal === "EDIT");
+        wireCanvas.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          wireCanvas.style.cursor = "grabbing";
+          wireCanvas.setPointerCapture?.(e.pointerId);
+        });
+        wireCanvas.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          yawDeg += dx * 1.15;
+          pitchDeg = Math.max(-22, Math.min(22, pitchDeg + dy * 0.35));
+          renderWireAndLines();
+        });
+        const stopDrag = () => {
+          dragging = false;
+          wireCanvas.style.cursor = "grab";
+        };
+        wireCanvas.addEventListener("pointerup", stopDrag);
+        wireCanvas.addEventListener("pointercancel", stopDrag);
 
-          // Character photo card
+        const renderBody = () => {
+          const isMan = (findWidget(this, "gender")?.value || "WOMAN") === "MAN";
+          womanBtn.classList.toggle("active", !isMan);
+          manBtn.classList.toggle("active", isMan);
+
+          const isEdit = (findWidget(this, "mode")?.value || "CREATE") === "EDIT";
+          createBtn.classList.toggle("active", !isEdit);
+          editBtn.classList.toggle("active", isEdit);
+
           if (facePreviewUrl) {
             faceThumb.innerHTML = `<span class="cs-ref-idx">FACE</span>`;
             const img = document.createElement("img");
@@ -1705,41 +2017,23 @@ app.registerExtension({
             faceBtn.textContent = "UPLOAD IMAGE";
           }
 
-          // Silhouette & height scale
-          const hVal = findWidget(this, "height")?.value || "Auto";
-          const hScale = HEIGHT_SCALES[hVal] ?? 1.0;
-          silGroup.style.transform = `scaleY(${hScale})`;
-          silBody.setAttribute("d", computeSilhouettePath());
-
-          // Connectors + 8 Callout cards
-          connectorsGroup.innerHTML = "";
-          calloutLayer.innerHTML = "";
+          leftCardsCol.innerHTML = "";
+          rightCardsCol.innerHTML = "";
+          cardRefs = {};
 
           Object.entries(BODY_CALLOUTS).forEach(([key, cfg]) => {
             const w = findWidget(this, key);
-            const curVal = w ? w.value : "Auto";
-            const dispLabel = gVal === "MAN" && cfg.manLabel ? cfg.manLabel : cfg.label;
-            const isSet = curVal && curVal !== "Auto";
-
-            const line = document.createElementNS(svgNS, "line");
-            line.setAttribute("x1", String(cfg.lineFrom[0]));
-            line.setAttribute("y1", String(cfg.lineFrom[1]));
-            line.setAttribute("x2", String(cfg.dot[0]));
-            line.setAttribute("y2", String(cfg.dot[1]));
-            line.setAttribute("stroke", isSet ? "#94a3b8" : "#334155");
-            line.setAttribute("stroke-width", "1");
-            const dot = document.createElementNS(svgNS, "circle");
-            dot.setAttribute("cx", String(cfg.dot[0]));
-            dot.setAttribute("cy", String(cfg.dot[1]));
-            dot.setAttribute("r", "2.6");
-            dot.setAttribute("fill", isSet ? "#f8fafc" : "#64748b");
-            connectorsGroup.append(line, dot);
+            const curVal = String(w?.value || "Auto");
+            const dispLabel = isMan && cfg.manLabel ? cfg.manLabel : cfg.label;
+            const isSet = curVal !== "Auto";
 
             const card = document.createElement("div");
-            card.style.cssText = `position:absolute;top:${cfg.top};${cfg.side === "left" ? "left:8px" : "right:8px"};width:86px;background:rgba(15,17,24,0.92);border:1px solid ${
-              isSet ? "#64748b" : "#262934"
-            };border-radius:6px;padding:4px 7px;cursor:pointer;pointer-events:auto;box-sizing:border-box;`;
-            card.innerHTML = `<div style="font-size:7.5px;font-weight:700;color:#64748b;letter-spacing:0.06em">${dispLabel}</div><div style="font-size:9.5px;font-weight:700;color:${
+            card.style.cssText = `position:relative;background:rgba(15,17,24,0.94);border:1px solid ${
+              isSet ? "#38bdf8" : "#262934"
+            };border-radius:6px;padding:4px 7px;cursor:pointer;box-sizing:border-box;`;
+            card.innerHTML = `<div style="font-size:7.5px;font-weight:700;color:${
+              isSet ? "#38bdf8" : "#64748b"
+            };letter-spacing:0.06em">${dispLabel}</div><div style="font-size:9.5px;font-weight:700;color:${
               isSet ? "#f8fafc" : "#94a3b8"
             };white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${curVal}</div>`;
 
@@ -1752,7 +2046,7 @@ app.registerExtension({
             if (openCalloutKey === key) {
               const sel = document.createElement("select");
               sel.className = "cs-tag-menu";
-              sel.style.marginTop = "3px";
+              sel.style.cssText = "position:relative;margin-top:3px;z-index:20;width:100%;";
               cfg.options.forEach((optV) => {
                 const o = document.createElement("option");
                 o.value = optV;
@@ -1769,10 +2063,11 @@ app.registerExtension({
               card.appendChild(sel);
             }
 
-            calloutLayer.appendChild(card);
+            cardRefs[key] = card;
+            if (cfg.side === "left") leftCardsCol.appendChild(card);
+            else rightCardsCol.appendChild(card);
           });
 
-          // 05 FRAME
           const arW = findWidget(this, "aspect_ratio");
           const curAR = BODY_FRAME_PRESETS.find((p) => p.value === arW?.value) || BODY_FRAME_PRESETS[0];
           frameBtns.innerHTML = "";
@@ -1796,7 +2091,6 @@ app.registerExtension({
           const mp = ((curAR.w * curAR.h) / 1_000_000).toFixed(1);
           dimRow.innerHTML = `<span class="cs-dim-big">${curAR.w} × ${curAR.h}</span><span class="cs-dim-mp">${mp} MP</span>`;
 
-          // 06 GENERATIONS
           const genW = findWidget(this, "num_generations");
           const genVal = Number(genW?.value ?? 1);
           genCaption.textContent = BODY_GEN_CAPTIONS[genVal] || `${genVal} RENDERS`;
@@ -1812,6 +2106,8 @@ app.registerExtension({
             };
             genRow.appendChild(b);
           });
+
+          requestAnimationFrame(renderWireAndLines);
         };
 
         womanBtn.onclick = () => { const w = findWidget(this, "gender"); if (w) w.value = "WOMAN"; renderBody(); };
@@ -1854,7 +2150,7 @@ app.registerExtension({
 
         renderBody();
         this.addDOMWidget("body_studio_ui", "div", root, { serialize: false });
-        this.size = [Math.max(this.size[0], 960), Math.max(this.size[1], 620)];
+        this.setSize([Math.max(this.size[0], 1060), Math.max(this.size[1], 700)]);
         return res;
       };
 
@@ -1998,7 +2294,9 @@ app.registerExtension({
         };
 
         this.addDOMWidget("results_panel", "div", root, { serialize: false });
-        this.size = [Math.max(this.size[0], 680), Math.max(this.size[1], 720)];
+        const gw = Math.max(this.size[0], 680);
+        const gh = Math.max(this.size[1], 740);
+        this.setSize ? this.setSize([gw, gh]) : (this.size = [gw, gh]);
         return res;
       };
 

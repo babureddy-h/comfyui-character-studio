@@ -6,7 +6,7 @@
       "id": 1,
       "type": "CharacterStudioBodyBuilder",
       "pos": [40, 80],
-      "size": [960, 620],
+      "size": [1060, 700],
       "flags": {},
       "order": 0,
       "mode": 0,
@@ -30,12 +30,15 @@
         "WOMAN",
         "CREATE",
         "Qwen-Image 2.1 (Local)",
-        "9:16 Vertical (768x1344)",
+        "9:16 Vertical (1536x2720)",
         1,
         "Auto",
         "Fit-curvy",
         "Auto",
+        "Auto",
         "Wide",
+        "Auto",
+        "Auto",
         "Auto",
         "Auto",
         "Auto",
@@ -49,8 +52,8 @@
     {
       "id": 9,
       "type": "CharacterStudioGallery",
-      "pos": [1040, 80],
-      "size": [680, 720],
+      "pos": [1140, 80],
+      "size": [680, 740],
       "flags": {},
       "order": 7,
       "mode": 0,
@@ -138,7 +141,7 @@
         { "name": "latent", "type": "LATENT", "links": [13], "slot_index": 2 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioConditioning" },
-      "widgets_values": [768, 1344, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Vision Blend - New Face)"]
+      "widgets_values": [1536, 2720, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Vision Blend - New Face)"]
     },
     {
       "id": 7,

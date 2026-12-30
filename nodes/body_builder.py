@@ -11,8 +11,8 @@ MODEL_PRESETS = [
 ]
 
 BODY_ASPECT_RATIOS = {
-    "9:16 Vertical (768x1344)": (768, 1344),
-    "3:4 Portrait (896x1152)": (896, 1152),
+    "9:16 Vertical (1536x2720)": (1536, 2720),
+    "3:4 Portrait (1792x2368)": (1792, 2368),
 }
 
 GENDERS = ["WOMAN", "MAN"]
@@ -41,21 +41,24 @@ BUILD_PRESETS = [
     "Custom",
 ]
 
+SHOULDERS_OPTIONS = ["Auto", "Narrow", "Balanced", "Broad", "Athletic"]
 WAIST_OPTIONS = ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"]
 HIPS_OPTIONS = ["Auto", "Narrow", "Balanced", "Wide", "Curvy"]
 THIGHS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"]
 BUST_OPTIONS = ["Auto", "Small", "Medium", "Full", "Very full"]
 STOMACH_OPTIONS = ["Auto", "Flat", "Toned", "Defined abs", "Soft"]
 GLUTES_OPTIONS = ["Auto", "Slim", "Toned", "Sculpted", "Full"]
+ARMS_OPTIONS = ["Auto", "Slender", "Toned", "Muscular", "Soft"]
+CALVES_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Full"]
 
 
 class CharacterStudioBodyBuilder:
     """
-    Standalone 3-column Studio Body Builder node matching the GhostAI Body Builder UI:
+    Standalone 3-column Studio Body Builder node:
     - Top bar: Character Name, WOMAN/MAN toggle, CREATE/EDIT toggle, Model Preset
     - Left col: 01 CHARACTER standalone face upload/replace, 02 OUTFIT, 03 NOTES
-    - Center col: 04 BODY glowing silhouette with 8 anatomical callouts + body notes
-    - Right col: 05 FRAME (9:16 / 3:4), 06 GENERATIONS (1-4), RUN
+    - Center col: 04 BODY 360° rotatable 3D wireframe human mesh with 11 anatomical callouts + body notes
+    - Right col: 05 FRAME (9:16 / 3:4 at ~4.2 MP), 06 GENERATIONS (1-4), RUN
     Outputs prompts, dimensions, batch_size, face reference tensor, and config JSON.
     """
 
@@ -67,16 +70,19 @@ class CharacterStudioBodyBuilder:
                 "gender": (GENDERS, {"default": "WOMAN"}),
                 "mode": (MODES, {"default": "CREATE"}),
                 "model_preset": (MODEL_PRESETS, {"default": "Qwen-Image 2.1 (Local)"}),
-                "aspect_ratio": (list(BODY_ASPECT_RATIOS.keys()), {"default": "9:16 Vertical (768x1344)"}),
+                "aspect_ratio": (list(BODY_ASPECT_RATIOS.keys()), {"default": "9:16 Vertical (1536x2720)"}),
                 "num_generations": ("INT", {"default": 1, "min": 1, "max": 4, "step": 1}),
                 "height": (HEIGHT_OPTIONS, {"default": "Auto"}),
                 "build_preset": (BUILD_PRESETS, {"default": "Fit-curvy"}),
+                "shoulders": (SHOULDERS_OPTIONS, {"default": "Auto"}),
                 "waist": (WAIST_OPTIONS, {"default": "Auto"}),
                 "hips": (HIPS_OPTIONS, {"default": "Wide"}),
                 "thighs": (THIGHS_OPTIONS, {"default": "Auto"}),
                 "bust": (BUST_OPTIONS, {"default": "Auto"}),
                 "stomach": (STOMACH_OPTIONS, {"default": "Auto"}),
                 "glutes": (GLUTES_OPTIONS, {"default": "Auto"}),
+                "arms": (ARMS_OPTIONS, {"default": "Auto"}),
+                "calves": (CALVES_OPTIONS, {"default": "Auto"}),
                 "outfit": (
                     "STRING",
                     {"default": "a simple matching black cotton bra and underwear", "multiline": False},
@@ -130,16 +136,19 @@ class CharacterStudioBodyBuilder:
         gender="WOMAN",
         mode="CREATE",
         model_preset="Qwen-Image 2.1 (Local)",
-        aspect_ratio="9:16 Vertical (768x1344)",
+        aspect_ratio="9:16 Vertical (1536x2720)",
         num_generations=1,
         height="Auto",
         build_preset="Fit-curvy",
+        shoulders="Auto",
         waist="Auto",
         hips="Wide",
         thighs="Auto",
         bust="Auto",
         stomach="Auto",
         glutes="Auto",
+        arms="Auto",
+        calves="Auto",
         outfit="a simple matching black cotton bra and underwear",
         notes="",
         body_notes="",
@@ -149,7 +158,7 @@ class CharacterStudioBodyBuilder:
     ):
         import torch
 
-        width, out_height = BODY_ASPECT_RATIOS.get(aspect_ratio, (768, 1344))
+        width, out_height = BODY_ASPECT_RATIOS.get(aspect_ratio, (1536, 2720))
         loaded_face = face_image if face_image is not None else self._load_input_image(face_filename)
         ref_count = 1 if loaded_face is not None else 0
         if loaded_face is None:
@@ -164,12 +173,15 @@ class CharacterStudioBodyBuilder:
         if height and height != "Auto":
             traits.append(f"{height} tall")
         for label, val in [
+            ("shoulders", shoulders),
             ("waist", waist),
             ("hips", hips),
             ("thighs", thighs),
             (chest_label, bust),
             ("stomach", stomach),
             ("glutes", glutes),
+            ("arms", arms),
+            ("calves", calves),
         ]:
             if val and val != "Auto":
                 traits.append(f"{val.lower()} {label}")
@@ -230,12 +242,15 @@ class CharacterStudioBodyBuilder:
             "regions": {
                 "height": height,
                 "build_preset": build_preset,
+                "shoulders": shoulders,
                 "waist": waist,
                 "hips": hips,
                 "thighs": thighs,
                 chest_label: bust,
                 "stomach": stomach,
                 "glutes": glutes,
+                "arms": arms,
+                "calves": calves,
             },
             "outfit": outfit.strip(),
             "notes": notes.strip(),
