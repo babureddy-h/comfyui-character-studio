@@ -142,6 +142,14 @@ class CharacterStudioFaceBuilder:
             active_refs.append({"slot": idx, "tag": resolved_tag})
             directives.append(f"take the exact {resolved_tag.lower()} from Image {idx}")
 
+        if primary_ref is None:
+            try:
+                import torch
+                primary_ref = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
+            except ImportError:
+                import numpy as np
+                primary_ref = np.zeros((1, 64, 64, 3), dtype=np.float32)
+
         width, height = ASPECT_RATIOS.get(aspect_ratio, (896, 1152))
         similarity_weight = round(similarity / 100.0, 2)
 

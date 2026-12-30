@@ -7,7 +7,11 @@ license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = []
 
+[project.urls]
+Repository = "https://github.com/babureddy-h/comfyui-character-studio"
+Issues = "https://github.com/babureddy-h/comfyui-character-studio/issues"
+
 [tool.comfy]
-PublisherId = "character-studio"
+PublisherId = "babureddy-h"
 DisplayName = "ComfyUI Character Studio"
 Icon = ""

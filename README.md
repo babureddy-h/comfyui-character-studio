@@ -106,9 +106,14 @@ Character Studio handles the **UI, multi-reference routing, body proportion cont
 
 ---
 
+## Starter Workflow
+
+Drag and drop [`workflows/character_studio_pipeline.json`](workflows/character_studio_pipeline.json) directly into ComfyUI to load all four nodes pre-wired together. Connect the prompt and image outputs to your preferred backend (`FLUX.1 Kontext`, `Qwen-Image-Edit`, `PuLID-Flux`, or a custom LoRA sampler), and connect your sampler's `IMAGE` output to **Gallery**.
+
 ## Roadmap
 
-- [ ] Ready-to-import workflow JSON templates (`FLUX.1 Kontext`, `Qwen-Image-Edit`, `PuLID-Flux`)
+- [x] Starter drag-and-drop workflow JSON (`workflows/character_studio_pipeline.json`)
+- [ ] Backend-specific workflow JSON templates (`FLUX.1 Kontext`, `Qwen-Image-Edit`, `PuLID-Flux`)
 - [ ] Live ComfyUI screenshot & sample character sheet showcase
 - [ ] Image thumbnail previews directly inside the Face Builder reference slots
 - [ ] Exportable character preset profiles (`.json`)

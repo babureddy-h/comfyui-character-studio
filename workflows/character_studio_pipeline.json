@@ -1,0 +1,142 @@
+{
+  "last_node_id": 4,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "CharacterStudioFaceBuilder",
+      "pos": [80, 120],
+      "size": [360, 480],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        { "name": "ref_image_1", "type": "IMAGE", "link": null },
+        { "name": "ref_image_2", "type": "IMAGE", "link": null },
+        { "name": "ref_image_3", "type": "IMAGE", "link": null },
+        { "name": "ref_image_4", "type": "IMAGE", "link": null },
+        { "name": "ref_image_5", "type": "IMAGE", "link": null },
+        { "name": "ref_image_6", "type": "IMAGE", "link": null }
+      ],
+      "outputs": [
+        { "name": "routing_prompt", "type": "STRING", "links": [], "slot_index": 0 },
+        { "name": "negative_prompt", "type": "STRING", "links": [], "slot_index": 1 },
+        { "name": "width", "type": "INT", "links": [], "slot_index": 2 },
+        { "name": "height", "type": "INT", "links": [], "slot_index": 3 },
+        { "name": "similarity_weight", "type": "FLOAT", "links": [], "slot_index": 4 },
+        { "name": "primary_face_ref", "type": "IMAGE", "links": [2], "slot_index": 5 },
+        { "name": "face_config_json", "type": "STRING", "links": [1, 3], "slot_index": 6 }
+      ],
+      "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
+      "widgets_values": [
+        "my_character",
+        "3:4 Portrait (896x1152)",
+        85,
+        "Face",
+        "Hairstyle",
+        "Skin tone",
+        "Eye color",
+        "None",
+        "None",
+        "{}",
+        "natural skin texture, subtle imperfections, soft studio daylight",
+        ""
+      ]
+    },
+    {
+      "id": 2,
+      "type": "CharacterStudioBodyBuilder",
+      "pos": [500, 120],
+      "size": [340, 460],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        { "name": "face_config_json", "type": "STRING", "link": 1 },
+        { "name": "face_image", "type": "IMAGE", "link": 2 }
+      ],
+      "outputs": [
+        { "name": "body_prompt", "type": "STRING", "links": [], "slot_index": 0 },
+        { "name": "combined_prompt", "type": "STRING", "links": [], "slot_index": 1 },
+        { "name": "body_config_json", "type": "STRING", "links": [4], "slot_index": 2 }
+      ],
+      "properties": { "Node name for S&R": "CharacterStudioBodyBuilder" },
+      "widgets_values": [
+        "Fit Curvy",
+        "5'6\" (168 cm)",
+        "balanced",
+        "medium",
+        "slim",
+        "curvy",
+        "sculpted",
+        "toned",
+        "",
+        "{}"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "CharacterStudioSheetBuilder",
+      "pos": [900, 120],
+      "size": [380, 260],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        { "name": "face_config_json", "type": "STRING", "link": 3 },
+        { "name": "body_config_json", "type": "STRING", "link": 4 }
+      ],
+      "outputs": [
+        { "name": "sheet_prompt", "type": "STRING", "links": [], "slot_index": 0 },
+        { "name": "recommended_width", "type": "INT", "links": [], "slot_index": 1 },
+        { "name": "recommended_height", "type": "INT", "links": [], "slot_index": 2 },
+        { "name": "sheet_meta_json", "type": "STRING", "links": [5], "slot_index": 3 }
+      ],
+      "properties": { "Node name for S&R": "CharacterStudioSheetBuilder" },
+      "widgets_values": [
+        "8-Angle Turnaround (0° to 315°)",
+        "simple fitted neutral beige tank top and shorts, barefoot",
+        "clean seamless light grey studio backdrop"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "CharacterStudioGallery",
+      "pos": [900, 420],
+      "size": [380, 200],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        { "name": "images", "type": "IMAGE", "link": null },
+        { "name": "metadata_json", "type": "STRING", "link": 5 }
+      ],
+      "outputs": [
+        { "name": "saved_paths_json", "type": "STRING", "links": [], "slot_index": 0 }
+      ],
+      "properties": { "Node name for S&R": "CharacterStudioGallery" },
+      "widgets_values": [
+        "character_studio",
+        "character"
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 6, 2, 0, "STRING"],
+    [2, 1, 5, 2, 1, "IMAGE"],
+    [3, 1, 6, 3, 0, "STRING"],
+    [4, 2, 2, 3, 1, "STRING"],
+    [5, 3, 3, 4, 1, "STRING"]
+  ],
+  "groups": [
+    {
+      "title": "ComfyUI Character Studio — 4-Step Pipeline (connect prompts/refs to your FLUX Kontext / Qwen-Image-Edit / PuLID backend)",
+      "bounding": [60, 50, 1250, 600],
+      "color": "#3f4b8c",
+      "font_size": 18
+    }
+  ],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
