@@ -1337,6 +1337,8 @@ app.registerExtension({
           "body_notes",
           "face_filename",
           "body_sliders_json",
+          "use_shape_ref",
+          "shape_ref_filename",
         ]);
 
         let facePreviewUrl = null;
@@ -1540,7 +1542,7 @@ app.registerExtension({
         skinToggleBtn.type = "button";
         skinToggleBtn.textContent = "SKIN: OFF";
         skinToggleBtn.style.cssText =
-          "margin-left:auto;margin-right:6px;background:#0d2136;border:1px solid #1e4b73;color:#7dd3fc;font-size:8px;font-weight:700;letter-spacing:0.06em;border-radius:4px;padding:2px 8px;cursor:pointer;";
+          "margin-right:6px;background:#0d2136;border:1px solid #1e4b73;color:#7dd3fc;font-size:8px;font-weight:700;letter-spacing:0.06em;border-radius:4px;padding:2px 8px;cursor:pointer;";
         skinToggleBtn.onclick = (e) => {
           e.stopPropagation();
           showSkin = !showSkin;
@@ -1582,7 +1584,26 @@ app.registerExtension({
           openCalloutKey = null;
           renderBody();
         };
-        bodyHead.append(skinToggleBtn, resetBtn);
+        const shapeRefWrap = document.createElement("label");
+        shapeRefWrap.title = "Send the 3D body silhouette as <image2> so Qwen-Image 2.1 follows exact proportions";
+        shapeRefWrap.style.cssText =
+          "display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:6px;font-size:8px;font-weight:700;letter-spacing:0.06em;color:#7dd3fc;background:#0d2136;border:1px solid #1e4b73;border-radius:4px;padding:2px 7px;cursor:pointer;user-select:none;";
+        const shapeRefCb = document.createElement("input");
+        shapeRefCb.type = "checkbox";
+        const useShapeW = findWidget(this, "use_shape_ref");
+        shapeRefCb.checked = useShapeW ? Boolean(useShapeW.value) : true;
+        shapeRefCb.style.cssText = "margin:0;width:11px;height:11px;accent-color:#38bdf8;cursor:pointer;";
+        shapeRefCb.onchange = (e) => {
+          e.stopPropagation();
+          const sw = findWidget(this, "use_shape_ref");
+          if (sw) sw.value = shapeRefCb.checked;
+        };
+        const shapeRefTxt = document.createElement("span");
+        shapeRefTxt.textContent = "SHAPE REF";
+        shapeRefWrap.append(shapeRefCb, shapeRefTxt);
+        shapeRefWrap.onclick = (e) => e.stopPropagation();
+
+        bodyHead.append(shapeRefWrap, skinToggleBtn, resetBtn);
 
         const bodyStage = document.createElement("div");
         bodyStage.style.cssText =
@@ -1680,7 +1701,43 @@ app.registerExtension({
         runBtn.type = "button";
         runBtn.className = "cs-run-btn";
         runBtn.textContent = "▶ RUN";
-        runBtn.onclick = () => app.queuePrompt?.(0, 1);
+        runBtn.onclick = async () => {
+          const useShape = shapeRefCb.checked;
+          const useW = findWidget(this, "use_shape_ref");
+          const nameW = findWidget(this, "shape_ref_filename");
+          if (useW) useW.value = useShape;
+          if (useShape && hm08View) {
+            const origTxt = runBtn.textContent;
+            runBtn.disabled = true;
+            runBtn.textContent = "SYNCING 3D…";
+            try {
+              const isMan = (findWidget(this, "gender")?.value || "WOMAN") === "MAN";
+              const getVal = (k) => String(findWidget(this, k)?.value || "Auto");
+              const getSlider = (k) => (typeof bodySliders[k] === "number" ? bodySliders[k] : 100);
+              const blob = await hm08View.renderShapeRefBlob(getVal, isMan, getSlider, () =>
+                requestAnimationFrame(renderWireAndLines)
+              );
+              if (blob) {
+                const fd = new FormData();
+                fd.append("image", blob, "cs_body_shape_ref.png");
+                fd.append("overwrite", "true");
+                const resp = await api.fetchApi("/upload/image", { method: "POST", body: fd });
+                if (resp.ok) {
+                  const data = await resp.json();
+                  if (nameW && data.name) nameW.value = data.name;
+                }
+              }
+            } catch (e) {
+              console.warn("[CharacterStudio] Shape ref upload failed:", e);
+            } finally {
+              runBtn.textContent = origTxt;
+              runBtn.disabled = false;
+            }
+          } else if (nameW) {
+            nameW.value = "";
+          }
+          app.queuePrompt?.(0, 1);
+        };
 
         rightCol.append(frameSec, genSec, runBtn);
         main3.append(leftCol, centerCol, rightCol);
@@ -1944,6 +2001,8 @@ app.registerExtension({
           outfitIn.value = findWidget(this, "outfit")?.value ?? "";
           notesIn.value = findWidget(this, "notes")?.value ?? "";
           bodyNotesArea.value = findWidget(this, "body_notes")?.value ?? "";
+          const sw = findWidget(this, "use_shape_ref");
+          if (sw) shapeRefCb.checked = Boolean(sw.value);
           const curPreset = findWidget(this, "model_preset")?.value;
           if (curPreset && MODEL_PRESETS[curPreset]) modelSelect.value = curPreset;
           initSliders();
@@ -1987,7 +2046,7 @@ app.registerExtension({
 
         const stage = document.createElement("div");
         stage.style.cssText =
-          "position:relative;min-height:500px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:center;justify-items:center;padding:10px;color:#6b7280;font-size:11px;letter-spacing:0.06em;";
+          "position:relative;min-height:500px;max-height:560px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#334155 #0a0b0f;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start;align-content:start;justify-items:center;padding:10px;color:#6b7280;font-size:11px;letter-spacing:0.06em;";
         stage.textContent = "RUN TO SEE YOUR RESULTS";
 
         const downloadFile = (url, filename) => {

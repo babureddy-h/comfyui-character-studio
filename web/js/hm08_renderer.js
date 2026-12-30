@@ -520,9 +520,10 @@ export class HM08Viewport {
       }
     `;
 
-    // Studio-lit realistic human skin shader with subsurface wrap-lighting & soft rim
+    // Studio-lit realistic human skin shader (uClay=1 switches to neutral clay for <image2> shape ref)
     const fsSkin = `
       precision mediump float;
+      uniform float uClay;
       varying vec3 vNormal;
       varying float vHeight;
       void main() {
@@ -532,6 +533,7 @@ export class HM08Viewport {
 
         // Warm natural human skin base with subtle height tone variation
         vec3 baseSkin = mix(vec3(0.76, 0.56, 0.46), vec3(0.86, 0.67, 0.56), smoothstep(0.0, 0.85, vHeight));
+        vec3 baseCol = mix(baseSkin, vec3(0.62, 0.63, 0.66), uClay);
         vec3 sssTint = vec3(0.92, 0.48, 0.36);
 
         // 3-point soft studio lighting
@@ -547,14 +549,14 @@ export class HM08Viewport {
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
         float rim = fresnel * (0.45 + 0.55 * max(dot(N, Lrim), 0.0));
 
-        // Soft skin oil specular sheen (subtle, never plastic!)
+        // Soft skin oil specular sheen (disabled in clay shape-ref mode)
         vec3 H = normalize(Lkey + V);
-        float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.13;
+        float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.13 * (1.0 - uClay);
 
-        vec3 col = baseSkin * (0.16 + 0.74 * wrap + 0.22 * fill * vec3(0.88, 0.93, 1.02));
-        col += sssTint * sssBand * 0.11;
+        vec3 col = baseCol * (0.16 + 0.74 * wrap + 0.22 * fill * vec3(0.88, 0.93, 1.02));
+        col += sssTint * sssBand * 0.11 * (1.0 - uClay);
         col += vec3(0.98, 0.84, 0.74) * spec;
-        col += vec3(0.70, 0.84, 0.98) * rim * 0.26;
+        col += mix(vec3(0.70, 0.84, 0.98), vec3(0.85, 0.87, 0.90), uClay) * rim * 0.26;
 
         // Subtle studio grounding shadow near feet
         col *= mix(0.82, 1.0, smoothstep(0.0, 0.16, vHeight));
@@ -669,6 +671,7 @@ export class HM08Viewport {
         gl.uniform2f(gl.getUniformLocation(this.progSkin, "uScale"), fitX, fitY);
         gl.uniform1f(gl.getUniformLocation(this.progSkin, "uCenterY"), centerY);
         gl.uniform1f(gl.getUniformLocation(this.progSkin, "uFov"), fov);
+        gl.uniform1f(gl.getUniformLocation(this.progSkin, "uClay"), 0.0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
         gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
       } else if (this.progLine && this.progFill) {
@@ -724,5 +727,90 @@ export class HM08Viewport {
       };
     }
     return out;
+  }
+
+  /**
+   * Render a clean neutral matte-clay front-facing (0 deg) snapshot of the
+   * current morphed 3D human body as a PNG Blob for Qwen-Image 2.1 <image2>.
+   * Reuses the existing WebGL context (zero extra GPU contexts).
+   */
+  renderShapeRefBlob(getVal, isMan, getSlider, restoreFn) {
+    if (!this.gl || !this.progSkin || !this.data || !this.morphed || !this.normals) {
+      return Promise.resolve(null);
+    }
+    const { weights, hScale, excess } = computeMorphWeights(getVal, isMan, getSlider);
+    const key = `${isMan ? "M" : "F"}|${JSON.stringify(weights)}|${JSON.stringify(excess)}`;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      buildMorphedVerts(this.data, isMan, weights, this.morphed, excess);
+      computeSmoothNormals(this.morphed, this.data.tris, this.data.nt, this.data.nv, this.normals);
+      let maxAbsX = 0.25, maxAbsZ = 0.16, minY = 0.0, maxY = isMan ? this.data.maleH : this.data.femaleH;
+      for (let i = 0; i < this.data.nv; i++) {
+        const ax = Math.abs(this.morphed[i * 3]);
+        const py = this.morphed[i * 3 + 1];
+        const az = Math.abs(this.morphed[i * 3 + 2]);
+        if (ax > maxAbsX) maxAbsX = ax;
+        if (az > maxAbsZ) maxAbsZ = az;
+        if (i === 0 || py < minY) minY = py;
+        if (i === 0 || py > maxY) maxY = py;
+      }
+      this._bounds = { maxAbsX, maxAbsZ, minY, maxY };
+      this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboPos);
+      this.gl.bufferData(this.gl.ARRAY_BUFFER, this.morphed, this.gl.DYNAMIC_DRAW);
+      this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboNorm);
+      this.gl.bufferData(this.gl.ARRAY_BUFFER, this.normals, this.gl.DYNAMIC_DRAW);
+    }
+
+    const prevW = this.canvas.width;
+    const prevH = this.canvas.height;
+    const rw = 512, rh = 768;
+    this.canvas.width = rw;
+    this.canvas.height = rh;
+
+    const b = this._bounds || { maxAbsX: 0.25, maxAbsZ: 0.16, minY: 0.0, maxY: isMan ? this.data.maleH : this.data.femaleH };
+    const meshH = Math.max(0.5, b.maxY - b.minY);
+    const centerY = (b.minY + b.maxY) * 0.5;
+    const maxHoriz = Math.max(b.maxAbsX, b.maxAbsZ);
+    const fov = Math.max(3.2, maxHoriz * 5.0 + 1.8);
+    const aspect = rw / rh;
+    const fitByH = (1.72 / meshH) * Math.min(hScale, 1.15);
+    const fitByW = (0.86 * aspect) / Math.max(0.18, maxHoriz);
+    const fitY = Math.min(fitByH, fitByW);
+    const fitX = fitY / aspect;
+    const uRot = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+    const gl = this.gl;
+    gl.viewport(0, 0, rw, rh);
+    gl.clearColor(0.85, 0.86, 0.88, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.useProgram(this.progSkin);
+    const pLoc = gl.getAttribLocation(this.progSkin, "aPos");
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
+    gl.enableVertexAttribArray(pLoc);
+    gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+    const nLoc = gl.getAttribLocation(this.progSkin, "aNorm");
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vboNorm);
+    gl.enableVertexAttribArray(nLoc);
+    gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.progSkin, "uRot"), false, uRot);
+    gl.uniform2f(gl.getUniformLocation(this.progSkin, "uScale"), fitX, fitY);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uCenterY"), centerY);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uFov"), fov);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uClay"), 1.0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
+    gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
+    gl.finish();
+
+    return new Promise((resolve) => {
+      this.canvas.toBlob((blob) => {
+        this.canvas.width = prevW;
+        this.canvas.height = prevH;
+        restoreFn?.();
+        resolve(blob);
+      }, "image/png");
+    });
   }
 }

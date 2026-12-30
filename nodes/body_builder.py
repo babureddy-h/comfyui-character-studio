@@ -97,6 +97,8 @@ class CharacterStudioBodyBuilder:
                 "face_config_json": ("STRING", {"forceInput": True}),
                 "face_image": ("IMAGE",),
                 "body_sliders_json": ("STRING", {"default": "", "multiline": False}),
+                "use_shape_ref": ("BOOLEAN", {"default": True}),
+                "shape_ref_filename": ("STRING", {"default": "", "multiline": False}),
             },
         }
 
@@ -133,6 +135,25 @@ class CharacterStudioBodyBuilder:
         arr = np.asarray(pil, dtype=np.float32) / 255.0
         return torch.from_numpy(arr).unsqueeze(0)
 
+    @staticmethod
+    def _fit_canvas(img_t, tw=768, th=1024, pad_val=0.85):
+        """Letterbox-pad a [1,H,W,3] image tensor onto [1,th,tw,3] preserving aspect ratio."""
+        import numpy as np
+        import torch
+        from PIL import Image
+
+        arr = np.clip(img_t[0, :, :, :3].detach().cpu().numpy() * 255.0, 0, 255).astype(np.uint8)
+        pil = Image.fromarray(arr, mode="RGB")
+        sw, sh = pil.size
+        scale = min(tw / max(1, sw), th / max(1, sh))
+        nw, nh = max(1, int(round(sw * scale))), max(1, int(round(sh * scale)))
+        resized = pil.resize((nw, nh), resample=Image.Resampling.LANCZOS)
+        bg = int(round(pad_val * 255))
+        canvas = Image.new("RGB", (tw, th), (bg, bg, bg))
+        canvas.paste(resized, ((tw - nw) // 2, (th - nh) // 2))
+        out = np.asarray(canvas, dtype=np.float32) / 255.0
+        return torch.from_numpy(out).unsqueeze(0)
+
     def build_body(
         self,
         character_name="my_character",
@@ -159,13 +180,27 @@ class CharacterStudioBodyBuilder:
         face_config_json="",
         face_image=None,
         body_sliders_json="",
+        use_shape_ref=True,
+        shape_ref_filename="",
     ):
         import torch
 
         width, out_height = BODY_ASPECT_RATIOS.get(aspect_ratio, (1536, 2720))
         loaded_face = face_image if face_image is not None else self._load_input_image(face_filename)
-        ref_count = 1 if loaded_face is not None else 0
-        if loaded_face is None:
+        loaded_shape = self._load_input_image(shape_ref_filename) if (use_shape_ref and shape_ref_filename) else None
+
+        has_face = loaded_face is not None
+        has_shape_ref = has_face and loaded_shape is not None
+        if has_shape_ref:
+            # Pack [face, 3D_shape_ref] into one uniform [2, 1024, 768, 3] batch
+            f_pad = self._fit_canvas(loaded_face, 768, 1024, pad_val=0.86)
+            s_pad = self._fit_canvas(loaded_shape, 768, 1024, pad_val=0.85)
+            loaded_face = torch.cat([f_pad, s_pad], dim=0)
+            ref_count = 2
+        elif has_face:
+            ref_count = 1
+        else:
+            ref_count = 0
             loaded_face = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
 
         subject_word = "woman" if gender == "WOMAN" else "man"
@@ -294,6 +329,14 @@ class CharacterStudioBodyBuilder:
                     f"with completely uniform matching skin tone from face through neck, chest, arms, torso, and legs — "
                     f"no tanning, no bronzing, no orange cast, no blotchy freckles, no aging lines, "
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
+                )
+            if has_shape_ref:
+                shape_tok = "<image2>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 2>" if model_preset == "MiniMax H3" else "Image 2")
+                parts.append(
+                    f"IMPORTANT 3D body shape reference: match the EXACT outer silhouette, volume, torso width, waist, hips, stomach, {chest_label} size and projection, "
+                    f"glutes, thighs, arms, and calves of the 3D human figure shown in {shape_tok}, "
+                    f"rendered strictly as a real living photograph with natural human skin, hair from {ref_token}, and the requested outfit "
+                    f"(do NOT copy the grey clay mannequin material or bald head of {shape_tok})"
                 )
             if extreme_clauses:
                 parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
