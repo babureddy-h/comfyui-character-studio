@@ -2,7 +2,6 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const ATTRIBUTE_TAGS = [
-  "None",
   "Face",
   "Hairstyle",
   "Hair color",
@@ -11,21 +10,14 @@ const ATTRIBUTE_TAGS = [
   "Nose & lips",
   "Expression",
   "Makeup",
-  "Custom",
 ];
 
-const TAG_COLORS = {
-  None: "#52525b",
-  Face: "#6366f1",
-  Hairstyle: "#ec4899",
-  "Hair color": "#f59e0b",
-  "Eye color": "#10b981",
-  "Skin tone": "#f97316",
-  "Nose & lips": "#ef4444",
-  Expression: "#06b6d4",
-  Makeup: "#a855f7",
-  Custom: "#8b5cf6",
-};
+const FRAME_PRESETS = [
+  { label: "1:1", value: "1:1 Square (1024x1024)", w: 1024, h: 1024, ratio: [1, 1] },
+  { label: "4:5", value: "4:5 Social (896x1120)", w: 896, h: 1120, ratio: [4, 5] },
+  { label: "3:4", value: "3:4 Portrait (896x1152)", w: 896, h: 1152, ratio: [3, 4] },
+  { label: "9:16", value: "9:16 Vertical (768x1344)", w: 768, h: 1344, ratio: [9, 16] },
+];
 
 const BODY_REGION_OPTIONS = {
   shoulders: ["narrow", "balanced", "broad", "athletic"],
@@ -68,6 +60,21 @@ const HEIGHT_SCALES = {
 
 function findWidget(node, name) {
   return node.widgets?.find((w) => w.name === name);
+}
+
+function similarityLabel(val) {
+  if (val < 40) return "NEW PERSON";
+  if (val < 85) return "CLOSE • LIKE A SISTER";
+  return "NEAR TWIN";
+}
+
+function hideRawWidgets(node, names) {
+  names.forEach((n) => {
+    const w = findWidget(node, n);
+    if (!w) return;
+    w.type = "hidden";
+    w.computeSize = () => [0, -4];
+  });
 }
 
 function buildMannequinPath(p) {
@@ -132,216 +139,310 @@ function ensureStyles() {
   const style = document.createElement("style");
   style.id = "cs-studio-styles";
   style.textContent = `
-    .cs-panel {
+    .cs-root {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      background: linear-gradient(180deg, #141419 0%, #0d0d11 100%);
+      gap: 12px;
+      padding: 14px;
+      background: #0d0e13;
       border-radius: 10px;
-      border: 1px solid #27272a;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 11px;
-      color: #e4e4e7;
+      border: 1px solid #262934;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e5e7eb;
+      box-sizing: border-box;
+      width: 100%;
     }
-    .cs-header {
+    .cs-topbar {
       display: flex;
       align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1f222d;
+    }
+    .cs-name-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: #14161e;
+      border: 1px solid #2a2d3a;
+      border-radius: 7px;
+      padding: 6px 10px;
+      gap: 6px;
+    }
+    .cs-name-input {
+      background: transparent;
+      border: none;
+      color: #f4f4f5;
+      font-size: 12px;
+      width: 100%;
+      outline: none;
+    }
+    .cs-mode-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #2f3342;
+      background: #14161e;
+      color: #9ca3af;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .cs-mode-btn.active {
+      background: #f4f4f5;
+      color: #09090b;
+      border-color: #f4f4f5;
+    }
+    .cs-main-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .cs-sec-head {
+      display: flex;
       justify-content: space-between;
-      border-bottom: 1px solid #27272a;
-      padding-bottom: 6px;
+      align-items: center;
+      margin-bottom: 6px;
     }
-    .cs-title {
-      font-weight: 800;
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #e0e7ff;
-    }
-    .cs-badge {
+    .cs-sec-label {
       font-size: 9.5px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(99, 102, 241, 0.2);
-      border: 1px solid rgba(129, 140, 248, 0.4);
-      color: #c7d2fe;
+      letter-spacing: 0.09em;
+      color: #8b92a5;
+      text-transform: uppercase;
     }
-    .cs-face-grid {
+    .cs-clear-all {
+      background: transparent;
+      border: 1px solid #2a2d3a;
+      color: #9ca3af;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .cs-clear-all:hover { color: #fff; border-color: #52586c; }
+    .cs-ref-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
-    .cs-face-card {
-      position: relative;
+    .cs-ref-card {
+      background: #13151c;
+      border: 1px solid #242733;
+      border-radius: 8px;
+      padding: 6px;
       display: flex;
       flex-direction: column;
       gap: 5px;
-      padding: 6px;
-      border-radius: 8px;
-      background: #18181f;
-      border: 1px solid #2f2f39;
-      transition: border-color 0.2s ease, transform 0.15s ease;
     }
-    .cs-face-card:hover {
-      border-color: #6366f1;
-    }
-    .cs-face-thumb {
+    .cs-ref-thumb {
+      position: relative;
       width: 100%;
-      aspect-ratio: 1 / 1;
+      aspect-ratio: 3 / 4;
       border-radius: 6px;
-      background: radial-gradient(circle at 50% 40%, #262633, #111116);
-      border: 1px dashed #3f3f46;
+      background: #0f1016;
+      border: 1px dashed #2e3240;
+      overflow: hidden;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
       cursor: pointer;
-      color: #71717a;
+      color: #6b7280;
       font-size: 9px;
-      text-align: center;
-      padding: 3px;
-      box-sizing: border-box;
+      letter-spacing: 0.06em;
     }
-    .cs-face-thumb img {
+    .cs-ref-thumb img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      border-radius: 5px;
     }
-    .cs-card-actions {
+    .cs-ref-idx {
       position: absolute;
-      top: 9px;
-      right: 9px;
-      display: flex;
-      gap: 3px;
-      z-index: 2;
+      top: 4px;
+      left: 5px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #e5e7eb;
+      background: rgba(9, 9, 11, 0.72);
+      padding: 1px 4px;
+      border-radius: 3px;
     }
-    .cs-card-act {
-      width: 18px;
-      height: 18px;
+    .cs-card-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .cs-btn-dark {
+      background: #1b1e28;
+      border: 1px solid #2c3040;
+      color: #d1d5db;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 2px;
       border-radius: 4px;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(9,9,11,0.82);
-      color: #e4e4e7;
-      font-size: 10px;
-      line-height: 1;
       cursor: pointer;
+      text-align: center;
+      width: 100%;
+    }
+    .cs-btn-dark:hover { background: #262a38; color: #fff; }
+    .cs-tag-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      min-height: 18px;
+    }
+    .cs-tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f4f4f5;
+      color: #09090b;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .cs-tag-chip button {
+      background: none;
+      border: none;
+      color: #52525b;
+      font-size: 10px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .cs-tag-hint {
+      font-size: 8px;
+      color: #6b7280;
+      line-height: 1.25;
+      min-height: 20px;
+    }
+    .cs-tag-menu {
+      width: 100%;
+      background: #181b24;
+      color: #f4f4f5;
+      border: 1px solid #6366f1;
+      border-radius: 4px;
+      padding: 3px;
+      font-size: 9.5px;
+    }
+    .cs-frame-btns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .cs-frame-btn {
+      background: #14161e;
+      border: 1px solid #2a2d3a;
+      color: #9ca3af;
+      border-radius: 5px;
+      padding: 5px 2px;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cs-frame-btn.active {
+      border-color: #e5e7eb;
+      color: #fff;
+      background: #1f222e;
+    }
+    .cs-frame-canvas {
+      height: 165px;
+      background: radial-gradient(#1f222d 1px, #0a0b0f 1px);
+      background-size: 12px 12px;
+      border: 1px solid #242733;
+      border-radius: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0;
+      margin-bottom: 6px;
     }
-    .cs-card-act:hover {
-      background: #4f46e5;
-      color: #fff;
+    .cs-frame-box {
+      border: 1.5px solid #e5e7eb;
+      border-radius: 2px;
+      box-shadow: 0 0 18px rgba(255,255,255,0.08);
+      transition: width 0.25s ease, height 0.25s ease;
     }
-    .cs-tag-select {
-      width: 100%;
-      padding: 4px 3px;
-      border-radius: 5px;
-      border: 1px solid rgba(255,255,255,0.18);
-      color: #fff;
-      font-size: 9.5px;
+    .cs-dim-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .cs-dim-big {
+      font-size: 16px;
       font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      outline: none;
-    }
-    .cs-custom-tag-input {
-      width: 100%;
-      padding: 3px 5px;
-      border-radius: 4px;
-      border: 1px solid #6366f1;
-      background: #09090b;
       color: #f4f4f5;
+      letter-spacing: -0.01em;
+    }
+    .cs-dim-mp {
       font-size: 9.5px;
+      color: #71717a;
+    }
+    .cs-sim-slider {
+      width: 100%;
+      accent-color: #f4f4f5;
+      cursor: pointer;
+      margin: 4px 0 2px;
+    }
+    .cs-gen-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin: 5px 0 10px;
+    }
+    .cs-run-btn {
+      width: 100%;
+      background: #f4f4f5;
+      color: #09090b;
+      border: none;
+      border-radius: 6px;
+      padding: 9px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .cs-run-btn:hover { background: #ffffff; }
+    .cs-notes {
+      width: 100%;
+      min-height: 46px;
+      background: #14161e;
+      border: 1px solid #262934;
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: #e5e7eb;
+      font-size: 11px;
+      resize: vertical;
       box-sizing: border-box;
       outline: none;
     }
-    .cs-tag-pill {
-      width: 100%;
-      padding: 4px 4px;
-      border-radius: 5px;
-      border: 1px solid transparent;
-      color: #fff;
-      font-size: 9.5px;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      transition: filter 0.15s ease;
-    }
-    .cs-tag-pill:hover {
-      filter: brightness(1.15);
-    }
-    .cs-slider-row {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 7px 9px;
-      border-radius: 7px;
-      background: #18181f;
-      border: 1px solid #27272a;
-    }
-    .cs-slider-row input[type="range"] {
-      width: 100%;
-      accent-color: #6366f1;
-      cursor: pointer;
-    }
     .cs-morph {
       transition: d 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-                  transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-                  fill 0.25s ease,
-                  stroke 0.25s ease;
+                  transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .cs-region-hit {
-      cursor: pointer;
-      transition: fill-opacity 0.2s ease, stroke 0.2s ease;
-    }
-    .cs-region-hit:hover {
-      fill-opacity: 0.32 !important;
-      stroke: #e0e7ff !important;
-    }
+    .cs-region-hit { cursor: pointer; }
+    .cs-region-hit:hover { fill-opacity: 0.3 !important; stroke: #e0e7ff !important; }
     .cs-legend-btn {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 5px 8px;
       border-radius: 6px;
-      border: 1px solid #3f3f46;
-      background: #1f1f27;
+      border: 1px solid #2f3342;
+      background: #14161e;
       color: #f4f4f5;
       cursor: pointer;
       font-size: 10.5px;
-      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    }
-    .cs-legend-btn:hover {
-      background: #312e81;
-      border-color: #6366f1;
     }
     .cs-legend-btn.active {
       background: #312e81;
       border-color: #818cf8;
-      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.35);
-      transform: translateX(2px);
-    }
-    .cs-view-tab {
-      flex: 1;
-      padding: 4px 6px;
-      border-radius: 5px;
-      border: 1px solid #3f3f46;
-      background: #18181b;
-      color: #a1a1aa;
-      font-size: 10px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .cs-view-tab.active {
-      background: #4f46e5;
-      border-color: #818cf8;
-      color: #fff;
     }
   `;
   document.head.appendChild(style);
@@ -353,77 +454,171 @@ app.registerExtension({
   async beforeRegisterNodeDef(nodeType, nodeData) {
     ensureStyles();
 
-    // ==================== 01. FACE BUILDER ====================
+    // ==================== 01. FACE BUILDER (Studio Two-Column UI) ====================
     if (nodeData.name === "CharacterStudioFaceBuilder") {
       const onNodeCreated = nodeType.prototype.onNodeCreated;
       nodeType.prototype.onNodeCreated = function () {
         const res = onNodeCreated?.apply(this, arguments);
+
+        hideRawWidgets(this, [
+          "character_name",
+          "aspect_ratio",
+          "similarity",
+          "num_generations",
+          "ref1_tag",
+          "ref2_tag",
+          "ref3_tag",
+          "ref4_tag",
+          "ref5_tag",
+          "ref6_tag",
+          "ref_custom_tags_json",
+          "extra_details",
+          "targeted_edit",
+        ]);
+
         const previews = {};
+        let mode = "CREATE";
+        let openTagMenuSlot = null;
 
-        const panel = document.createElement("div");
-        panel.className = "cs-panel";
+        const root = document.createElement("div");
+        root.className = "cs-root";
 
-        const header = document.createElement("div");
-        header.className = "cs-header";
-        header.innerHTML = `<span class="cs-title">01. Face Builder</span>`;
-        const simBadge = document.createElement("span");
-        simBadge.className = "cs-badge";
-        header.appendChild(simBadge);
+        // Top bar
+        const topbar = document.createElement("div");
+        topbar.className = "cs-topbar";
+        const nameWrap = document.createElement("div");
+        nameWrap.className = "cs-name-wrap";
+        const nameInput = document.createElement("input");
+        nameInput.className = "cs-name-input";
+        nameInput.placeholder = "Name your character";
+        nameInput.value = findWidget(this, "character_name")?.value || "";
+        nameInput.oninput = () => {
+          const w = findWidget(this, "character_name");
+          if (w) w.value = nameInput.value;
+        };
+        nameWrap.appendChild(nameInput);
 
-        const grid = document.createElement("div");
-        grid.className = "cs-face-grid";
+        const createBtn = document.createElement("button");
+        createBtn.type = "button";
+        createBtn.className = "cs-mode-btn active";
+        createBtn.textContent = "✦ CREATE";
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "cs-mode-btn";
+        editBtn.textContent = "EDIT";
+        createBtn.onclick = () => { mode = "CREATE"; render(); };
+        editBtn.onclick = () => { mode = "EDIT"; render(); };
 
-        const sliderRow = document.createElement("div");
-        sliderRow.className = "cs-slider-row";
-        const sliderLabel = document.createElement("div");
-        sliderLabel.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:#a1a1aa;";
-        const simInput = document.createElement("input");
-        simInput.type = "range";
-        simInput.min = "10";
-        simInput.max = "100";
-        simInput.step = "5";
-        sliderRow.append(sliderLabel, simInput);
+        topbar.append(nameWrap, createBtn, editBtn);
 
-        const controlsRow = document.createElement("div");
-        controlsRow.style.cssText = "display:flex;gap:8px;align-items:stretch;";
+        // Two-column main grid
+        const mainGrid = document.createElement("div");
+        mainGrid.className = "cs-main-grid";
 
-        const arBox = document.createElement("div");
-        arBox.className = "cs-slider-row";
-        arBox.style.flex = "1.4";
-        const arLabel = document.createElement("div");
-        arLabel.style.cssText = "font-size:10px;color:#a1a1aa;";
-        arLabel.textContent = "Aspect Ratio";
-        const arPills = document.createElement("div");
-        arPills.style.cssText = "display:flex;gap:3px;flex-wrap:wrap;";
-        arBox.append(arLabel, arPills);
+        const leftCol = document.createElement("div");
+        const refHead = document.createElement("div");
+        refHead.className = "cs-sec-head";
+        refHead.innerHTML = `<span class="cs-sec-label">01 REFERENCES</span>`;
+        const clearAllBtn = document.createElement("button");
+        clearAllBtn.type = "button";
+        clearAllBtn.className = "cs-clear-all";
+        clearAllBtn.textContent = "CLEAR ALL";
+        clearAllBtn.onclick = () => {
+          for (let i = 1; i <= 6; i++) {
+            delete previews[i];
+            const tw = findWidget(this, `ref${i}_tag`);
+            if (tw) tw.value = "None";
+          }
+          const cw = findWidget(this, "ref_custom_tags_json");
+          if (cw) cw.value = "{}";
+          render();
+        };
+        refHead.appendChild(clearAllBtn);
 
-        const genBox = document.createElement("div");
-        genBox.className = "cs-slider-row";
-        genBox.style.flex = "1";
-        const genLabel = document.createElement("div");
-        genLabel.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:#a1a1aa;";
-        const genSelect = document.createElement("div");
-        genSelect.style.cssText = "display:flex;gap:3px;align-items:center;";
-        genBox.append(genLabel, genSelect);
+        const refGrid = document.createElement("div");
+        refGrid.className = "cs-ref-grid";
+        leftCol.append(refHead, refGrid);
 
-        controlsRow.append(arBox, genBox);
+        const rightCol = document.createElement("div");
 
-        const ASPECT_KEYS = [
-          { short: "3:4", value: "3:4 Portrait (896x1152)" },
-          { short: "1:1", value: "1:1 Square (1024x1024)" },
-          { short: "4:5", value: "4:5 Social (896x1120)" },
-          { short: "9:16", value: "9:16 Vertical (768x1344)" },
-          { short: "16:9", value: "16:9 Landscape (1344x768)" },
-        ];
+        // 03 FRAME
+        const frameSec = document.createElement("div");
+        frameSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">03 FRAME</span></div>`;
+        const frameBtns = document.createElement("div");
+        frameBtns.className = "cs-frame-btns";
+        const frameCanvas = document.createElement("div");
+        frameCanvas.className = "cs-frame-canvas";
+        const frameBox = document.createElement("div");
+        frameBox.className = "cs-frame-box";
+        frameCanvas.appendChild(frameBox);
+        const dimRow = document.createElement("div");
+        dimRow.className = "cs-dim-row";
+        frameSec.append(frameBtns, frameCanvas, dimRow);
 
-        const hint = document.createElement("div");
-        hint.style.cssText = "font-size:9.5px;color:#71717a;text-align:center;";
-        hint.textContent = "Click slot to upload/replace • Dropdown to tag trait • Custom supports free text";
+        // 04 SIMILARITY
+        const simSec = document.createElement("div");
+        const simTop = document.createElement("div");
+        simTop.className = "cs-sec-head";
+        const simNum = document.createElement("div");
+        simNum.style.cssText = "font-size:18px;font-weight:700;color:#fff;";
+        const simText = document.createElement("span");
+        simText.style.cssText = "font-size:9px;color:#9ca3af;font-weight:700;letter-spacing:0.05em;";
+        const simSlider = document.createElement("input");
+        simSlider.type = "range";
+        simSlider.min = "10";
+        simSlider.max = "100";
+        simSlider.step = "5";
+        simSlider.className = "cs-sim-slider";
+        simSlider.oninput = () => {
+          const w = findWidget(this, "similarity");
+          const v = Number(simSlider.value);
+          if (w) w.value = v;
+          simNum.textContent = `${v}%`;
+          simText.textContent = similarityLabel(v);
+        };
+        const simFoot = document.createElement("div");
+        simFoot.style.cssText = "display:flex;justify-content:space-between;font-size:8px;color:#6b7280;margin-bottom:10px;";
+        simFoot.innerHTML = `<span>NEW PERSON</span><span>NEAR TWIN</span>`;
+        simSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">04 SIMILARITY</span></div>`;
+        const simValRow = document.createElement("div");
+        simValRow.style.cssText = "display:flex;justify-content:space-between;align-items:baseline;";
+        simValRow.append(simNum, simText);
+        simSec.append(simValRow, simSlider, simFoot);
+
+        // 05 GENERATIONS
+        const genSec = document.createElement("div");
+        genSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">05 GENERATIONS</span></div>`;
+        const genRow = document.createElement("div");
+        genRow.className = "cs-gen-row";
+        genSec.appendChild(genRow);
+
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "cs-run-btn";
+        runBtn.textContent = "▶ RUN";
+        runBtn.onclick = () => app.queuePrompt?.(0, 1);
+
+        rightCol.append(frameSec, simSec, genSec, runBtn);
+        mainGrid.append(leftCol, rightCol);
+
+        // 02 NOTES
+        const notesSec = document.createElement("div");
+        notesSec.innerHTML = `<div class="cs-sec-head"><span class="cs-sec-label">02 NOTES</span></div>`;
+        const notesArea = document.createElement("textarea");
+        notesArea.className = "cs-notes";
+        notesArea.placeholder = "Notes for the prompt — anything to add or avoid, e.g. matte skin, no shine, soft freckles...";
+        notesArea.value = findWidget(this, "extra_details")?.value || "";
+        notesArea.oninput = () => {
+          const w = findWidget(this, "extra_details");
+          if (w) w.value = notesArea.value;
+        };
+        notesSec.appendChild(notesArea);
+
+        root.append(topbar, mainGrid, notesSec);
 
         const readCustomTags = () => {
-          const cw = findWidget(this, "ref_custom_tags_json");
           try {
-            return cw && cw.value ? JSON.parse(cw.value) : {};
+            return JSON.parse(findWidget(this, "ref_custom_tags_json")?.value || "{}");
           } catch {
             return {};
           }
@@ -436,14 +631,12 @@ app.registerExtension({
           if (text.trim()) map[String(slot)] = text.trim();
           else delete map[String(slot)];
           cw.value = JSON.stringify(map);
-          app.graph.setDirtyCanvas(true, true);
         };
 
         const uploadToSlot = async (file, i) => {
           if (!file) return;
           previews[i] = URL.createObjectURL(file);
-          renderFaceUI();
-
+          render();
           try {
             const fd = new FormData();
             fd.append("image", file, file.name);
@@ -462,81 +655,29 @@ app.registerExtension({
               }
             }
           } catch (e) {
-            console.warn("CharacterStudio upload preview failed:", e);
+            console.warn("CharacterStudio upload failed:", e);
           }
         };
 
-        const clearSlot = (i) => {
-          delete previews[i];
-          const w = findWidget(this, `ref${i}_tag`);
-          if (w) w.value = "None";
-          writeCustomTag(i, "");
-          const inp = this.inputs?.find((x) => x.name === `ref_image_${i}`);
-          if (inp && inp.link != null) {
-            const link = app.graph.links[inp.link];
-            const srcNode = link ? app.graph.getNodeById(link.origin_id) : null;
-            const imgW = srcNode ? findWidget(srcNode, "image") : null;
-            if (imgW) {
-              imgW.value = "";
-              srcNode.setDirtyCanvas?.(true, true);
-            }
-          }
-          renderFaceUI();
-        };
-
-        const renderFaceUI = () => {
-          const simW = findWidget(this, "similarity");
-          const simVal = simW ? simW.value : 85;
-          simBadge.textContent = `${simVal}% Match`;
-          sliderInputSync(simVal);
-
-          const arW = findWidget(this, "aspect_ratio");
-          const arVal = arW ? arW.value : ASPECT_KEYS[0].value;
-          arPills.innerHTML = "";
-          ASPECT_KEYS.forEach(({ short, value }) => {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = `cs-view-tab${arVal === value ? " active" : ""}`;
-            b.style.padding = "3px 4px";
-            b.style.fontSize = "9px";
-            b.textContent = short;
-            b.onclick = () => {
-              if (arW) arW.value = value;
-              renderFaceUI();
-              app.graph.setDirtyCanvas(true, true);
-            };
-            arPills.appendChild(b);
-          });
-
-          const genW = findWidget(this, "num_generations");
-          const genVal = genW ? Number(genW.value) : 1;
-          genLabel.innerHTML = `<span>Generations</span><strong style="color:#c7d2fe">${genVal}</strong>`;
-          genSelect.innerHTML = "";
-          [1, 2, 4, 8].forEach((n) => {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = `cs-view-tab${genVal === n ? " active" : ""}`;
-            b.style.padding = "3px 4px";
-            b.style.fontSize = "9px";
-            b.textContent = String(n);
-            b.onclick = () => {
-              if (genW) genW.value = n;
-              renderFaceUI();
-              app.graph.setDirtyCanvas(true, true);
-            };
-            genSelect.appendChild(b);
-          });
+        const render = () => {
+          createBtn.classList.toggle("active", mode === "CREATE");
+          editBtn.classList.toggle("active", mode === "EDIT");
+          notesArea.placeholder =
+            mode === "EDIT"
+              ? "Describe the edit — e.g. make the eyes hazel, add soft freckles, keep everything else identical..."
+              : "Notes for the prompt — anything to add or avoid, e.g. matte skin, no shine, soft freckles...";
 
           const customMap = readCustomTags();
 
-          grid.innerHTML = "";
+          // Render 6 reference cards
+          refGrid.innerHTML = "";
           for (let i = 1; i <= 6; i++) {
-            const w = findWidget(this, `ref${i}_tag`);
-            const tag = w ? w.value : "None";
-            const color = TAG_COLORS[tag] || "#6366f1";
+            const tw = findWidget(this, `ref${i}_tag`);
+            const tag = tw ? tw.value : "None";
+            const displayTag = tag === "Custom" ? customMap[String(i)] || "Custom" : tag;
 
             const card = document.createElement("div");
-            card.className = "cs-face-card";
+            card.className = "cs-ref-card";
 
             const fileInput = document.createElement("input");
             fileInput.type = "file";
@@ -545,95 +686,158 @@ app.registerExtension({
             fileInput.onchange = () => uploadToSlot(fileInput.files?.[0], i);
 
             const thumb = document.createElement("div");
-            thumb.className = "cs-face-thumb";
+            thumb.className = "cs-ref-thumb";
+            thumb.innerHTML = `<span class="cs-ref-idx">${String(i).padStart(2, "0")}</span>`;
             if (previews[i]) {
               const img = document.createElement("img");
               img.src = previews[i];
               thumb.appendChild(img);
             } else {
-              thumb.innerHTML = `<span style="font-size:16px;opacity:.5">+</span><span>REF ${i}</span>`;
+              const lbl = document.createElement("span");
+              lbl.textContent = "DROP PHOTO";
+              thumb.appendChild(lbl);
             }
             thumb.onclick = () => fileInput.click();
-            thumb.title = previews[i] ? "Click to replace image" : "Click to upload reference image";
-
-            if (previews[i]) {
-              const actions = document.createElement("div");
-              actions.className = "cs-card-actions";
-              const replaceBtn = document.createElement("button");
-              replaceBtn.type = "button";
-              replaceBtn.className = "cs-card-act";
-              replaceBtn.title = "Replace image";
-              replaceBtn.textContent = "↻";
-              replaceBtn.onclick = (e) => {
-                e.stopPropagation();
-                fileInput.click();
-              };
-              const clearBtn = document.createElement("button");
-              clearBtn.type = "button";
-              clearBtn.className = "cs-card-act";
-              clearBtn.title = "Remove image & tag";
-              clearBtn.textContent = "×";
-              clearBtn.onclick = (e) => {
-                e.stopPropagation();
-                clearSlot(i);
-              };
-              actions.append(replaceBtn, clearBtn);
-              card.appendChild(actions);
-            }
-
-            const select = document.createElement("select");
-            select.className = "cs-tag-select";
-            select.style.background = tag === "None" ? "#27272a" : color;
-            ATTRIBUTE_TAGS.forEach((t) => {
-              const opt = document.createElement("option");
-              opt.value = t;
-              opt.textContent = t;
-              opt.style.background = "#18181b";
-              opt.style.color = "#f4f4f5";
-              if (t === tag) opt.selected = true;
-              select.appendChild(opt);
-            });
-            select.onchange = () => {
-              if (!w) return;
-              w.value = select.value;
-              renderFaceUI();
-              app.graph.setDirtyCanvas(true, true);
+            thumb.ondragover = (e) => e.preventDefault();
+            thumb.ondrop = (e) => {
+              e.preventDefault();
+              uploadToSlot(e.dataTransfer?.files?.[0], i);
             };
 
-            card.append(thumb, fileInput, select);
+            card.append(thumb, fileInput);
 
-            if (tag === "Custom") {
-              const customIn = document.createElement("input");
-              customIn.type = "text";
-              customIn.className = "cs-custom-tag-input";
-              customIn.placeholder = "e.g. nose shape";
-              customIn.value = customMap[String(i)] || "";
-              customIn.oninput = () => writeCustomTag(i, customIn.value);
-              card.appendChild(customIn);
+            if (previews[i]) {
+              const btns = document.createElement("div");
+              btns.className = "cs-card-btns";
+              const repBtn = document.createElement("button");
+              repBtn.type = "button";
+              repBtn.className = "cs-btn-dark";
+              repBtn.textContent = "REPLACE";
+              repBtn.onclick = () => fileInput.click();
+
+              const addTagBtn = document.createElement("button");
+              addTagBtn.type = "button";
+              addTagBtn.className = "cs-btn-dark";
+              addTagBtn.textContent = "+ ADD TAG";
+              addTagBtn.onclick = () => {
+                openTagMenuSlot = openTagMenuSlot === i ? null : i;
+                render();
+              };
+              btns.append(repBtn, addTagBtn);
+              card.appendChild(btns);
+            } else {
+              const upBtn = document.createElement("button");
+              upBtn.type = "button";
+              upBtn.className = "cs-btn-dark";
+              upBtn.textContent = "UPLOAD IMAGE";
+              upBtn.onclick = () => fileInput.click();
+              card.appendChild(upBtn);
             }
 
-            grid.appendChild(card);
+            if (openTagMenuSlot === i) {
+              const sel = document.createElement("select");
+              sel.className = "cs-tag-menu";
+              ["None", ...ATTRIBUTE_TAGS, "Custom"].forEach((optVal) => {
+                const opt = document.createElement("option");
+                opt.value = optVal;
+                opt.textContent = optVal;
+                if (optVal === tag) opt.selected = true;
+                sel.appendChild(opt);
+              });
+              sel.onchange = () => {
+                if (tw) tw.value = sel.value;
+                if (sel.value !== "Custom") openTagMenuSlot = null;
+                render();
+              };
+              card.appendChild(sel);
+            }
+
+            if (tag === "Custom") {
+              const cin = document.createElement("input");
+              cin.type = "text";
+              cin.className = "cs-tag-menu";
+              cin.placeholder = "Custom trait...";
+              cin.value = customMap[String(i)] || "";
+              cin.oninput = () => writeCustomTag(i, cin.value);
+              card.appendChild(cin);
+            }
+
+            if (tag && tag !== "None") {
+              const chips = document.createElement("div");
+              chips.className = "cs-tag-chips";
+              const chip = document.createElement("span");
+              chip.className = "cs-tag-chip";
+              chip.textContent = `${displayTag} `;
+              const x = document.createElement("button");
+              x.type = "button";
+              x.textContent = "×";
+              x.onclick = () => {
+                if (tw) tw.value = "None";
+                writeCustomTag(i, "");
+                render();
+              };
+              chip.appendChild(x);
+              chips.appendChild(chip);
+              card.appendChild(chips);
+            } else {
+              const hint = document.createElement("div");
+              hint.className = "cs-tag-hint";
+              hint.textContent = "No tags — blends in everything the other tags don't cover";
+              card.appendChild(hint);
+            }
+
+            refGrid.appendChild(card);
           }
+
+          // Render 03 FRAME
+          const arW = findWidget(this, "aspect_ratio");
+          const curAR = FRAME_PRESETS.find((p) => p.value === arW?.value) || FRAME_PRESETS[2];
+          frameBtns.innerHTML = "";
+          FRAME_PRESETS.forEach((fp) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-frame-btn${fp.value === curAR.value ? " active" : ""}`;
+            b.textContent = fp.label;
+            b.onclick = () => {
+              if (arW) arW.value = fp.value;
+              render();
+            };
+            frameBtns.appendChild(b);
+          });
+          const maxBox = 122;
+          const [rw, rh] = curAR.ratio;
+          const scale = maxBox / Math.max(rw, rh);
+          frameBox.style.width = `${Math.round(rw * scale)}px`;
+          frameBox.style.height = `${Math.round(rh * scale)}px`;
+          const mp = ((curAR.w * curAR.h) / 1_000_000).toFixed(1);
+          dimRow.innerHTML = `<span class="cs-dim-big">${curAR.w} × ${curAR.h}</span><span class="cs-dim-mp">${mp} MP</span>`;
+
+          // Render 04 SIMILARITY
+          const simVal = findWidget(this, "similarity")?.value ?? 85;
+          simNum.textContent = `${simVal}%`;
+          simText.textContent = similarityLabel(simVal);
+          simSlider.value = String(simVal);
+
+          // Render 05 GENERATIONS
+          const genW = findWidget(this, "num_generations");
+          const genVal = Number(genW?.value ?? 1);
+          genRow.innerHTML = "";
+          [1, 2, 3, 4].forEach((n) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `cs-frame-btn${genVal === n ? " active" : ""}`;
+            b.textContent = String(n);
+            b.onclick = () => {
+              if (genW) genW.value = n;
+              render();
+            };
+            genRow.appendChild(b);
+          });
         };
 
-        const sliderInputSync = (val) => {
-          simInput.value = String(val);
-          sliderLabel.innerHTML = `<span>Reference Similarity</span><strong style="color:#c7d2fe">${val}%</strong>`;
-        };
-
-        simInput.oninput = () => {
-          const val = Number(simInput.value);
-          const simW = findWidget(this, "similarity");
-          if (simW) simW.value = val;
-          simBadge.textContent = `${val}% Match`;
-          sliderLabel.innerHTML = `<span>Reference Similarity</span><strong style="color:#c7d2fe">${val}%</strong>`;
-          app.graph.setDirtyCanvas(true, true);
-        };
-
-        panel.append(header, grid, sliderRow, controlsRow, hint);
-        renderFaceUI();
-        this.addDOMWidget("face_ref_panel", "div", panel, { serialize: false });
-        this.size[0] = Math.max(this.size[0], 370);
+        render();
+        this.addDOMWidget("face_studio_ui", "div", root, { serialize: false });
+        this.size = [Math.max(this.size[0], 680), Math.max(this.size[1], 560)];
         return res;
       };
     }
@@ -643,29 +847,30 @@ app.registerExtension({
       const onNodeCreated = nodeType.prototype.onNodeCreated;
       nodeType.prototype.onNodeCreated = function () {
         const res = onNodeCreated?.apply(this, arguments);
-
         let activeRegion = "hips";
         let viewMode = "front";
 
         const container = document.createElement("div");
-        container.className = "cs-panel";
+        container.className = "cs-root";
 
-        const header = document.createElement("div");
-        header.className = "cs-header";
-        header.innerHTML = `<span class="cs-title">02. Body Builder</span>`;
+        const headBar = document.createElement("div");
+        headBar.className = "cs-sec-head";
+        headBar.innerHTML = `<span class="cs-sec-label">02 BODY BUILDER</span>`;
         const heightBadge = document.createElement("span");
-        heightBadge.className = "cs-badge";
-        header.appendChild(heightBadge);
+        heightBadge.className = "cs-clear-all";
+        headBar.appendChild(heightBadge);
 
         const topBar = document.createElement("div");
-        topBar.style.cssText = "display:flex;gap:6px;align-items:center;";
+        topBar.style.cssText = "display:flex;gap:6px;";
         const frontTab = document.createElement("button");
         frontTab.type = "button";
-        frontTab.className = "cs-view-tab active";
+        frontTab.className = "cs-frame-btn active";
+        frontTab.style.flex = "1";
         frontTab.textContent = "Front View";
         const sideTab = document.createElement("button");
         sideTab.type = "button";
-        sideTab.className = "cs-view-tab";
+        sideTab.className = "cs-frame-btn";
+        sideTab.style.flex = "1";
         sideTab.textContent = "Side Profile";
         topBar.append(frontTab, sideTab);
 
@@ -676,16 +881,7 @@ app.registerExtension({
         const svg = document.createElementNS(svgNS, "svg");
         svg.setAttribute("viewBox", "0 0 128 232");
         svg.style.cssText =
-          "width:124px;height:224px;flex-shrink:0;background:radial-gradient(circle at 50% 45%, rgba(99,102,241,0.18), rgba(9,9,11,0.95));border-radius:8px;border:1px solid #27272a;";
-
-        const guideLine = document.createElementNS(svgNS, "line");
-        guideLine.setAttribute("x1", "64");
-        guideLine.setAttribute("y1", "8");
-        guideLine.setAttribute("x2", "64");
-        guideLine.setAttribute("y2", "224");
-        guideLine.setAttribute("stroke", "#27272a");
-        guideLine.setAttribute("stroke-dasharray", "3 3");
-        svg.appendChild(guideLine);
+          "width:124px;height:224px;flex-shrink:0;background:#0a0b0f;border-radius:8px;border:1px solid #242733;";
 
         const figureGroup = document.createElementNS(svgNS, "g");
         figureGroup.classList.add("cs-morph");
@@ -695,7 +891,7 @@ app.registerExtension({
         head.setAttribute("cx", "64");
         head.setAttribute("cy", "22");
         head.setAttribute("r", "12.5");
-        head.setAttribute("fill", "#312e81");
+        head.setAttribute("fill", "#272a38");
         head.setAttribute("stroke", "#a5b4fc");
         head.setAttribute("stroke-width", "1.5");
         figureGroup.appendChild(head);
@@ -706,33 +902,15 @@ app.registerExtension({
         neck.setAttribute("width", "10");
         neck.setAttribute("height", "9");
         neck.setAttribute("rx", "3");
-        neck.setAttribute("fill", "#312e81");
+        neck.setAttribute("fill", "#272a38");
         figureGroup.appendChild(neck);
 
         const bodyPath = document.createElementNS(svgNS, "path");
         bodyPath.classList.add("cs-morph");
-        bodyPath.setAttribute("fill", "url(#csMannequinGrad)");
+        bodyPath.setAttribute("fill", "#312e81");
+        bodyPath.setAttribute("fill-opacity", "0.78");
         bodyPath.setAttribute("stroke", "#a5b4fc");
         bodyPath.setAttribute("stroke-width", "1.7");
-
-        const defs = document.createElementNS(svgNS, "defs");
-        const grad = document.createElementNS(svgNS, "linearGradient");
-        grad.setAttribute("id", "csMannequinGrad");
-        grad.setAttribute("x1", "0");
-        grad.setAttribute("y1", "0");
-        grad.setAttribute("x2", "0");
-        grad.setAttribute("y2", "1");
-        const s1 = document.createElementNS(svgNS, "stop");
-        s1.setAttribute("offset", "0%");
-        s1.setAttribute("stop-color", "#6366f1");
-        s1.setAttribute("stop-opacity", "0.82");
-        const s2 = document.createElementNS(svgNS, "stop");
-        s2.setAttribute("offset", "100%");
-        s2.setAttribute("stop-color", "#312e81");
-        s2.setAttribute("stop-opacity", "0.9");
-        grad.append(s1, s2);
-        defs.appendChild(grad);
-        svg.appendChild(defs);
         figureGroup.appendChild(bodyPath);
 
         const hitZones = [
@@ -743,7 +921,6 @@ app.registerExtension({
           { region: "glutes", y: 138, h: 20 },
           { region: "legs", y: 158, h: 64 },
         ];
-
         const hitElements = {};
         hitZones.forEach(({ region, y, h }) => {
           const rect = document.createElementNS(svgNS, "rect");
@@ -755,22 +932,15 @@ app.registerExtension({
           rect.setAttribute("fill", "#818cf8");
           rect.setAttribute("fill-opacity", "0");
           rect.setAttribute("stroke", "transparent");
-          rect.setAttribute("stroke-width", "1");
           rect.classList.add("cs-region-hit");
-          rect.innerHTML = `<title>Click to adjust ${region}</title>`;
           rect.addEventListener("click", () => cycleRegion(region));
           hitElements[region] = rect;
           figureGroup.appendChild(rect);
         });
-
         svg.appendChild(figureGroup);
 
         const legend = document.createElement("div");
         legend.style.cssText = "display:flex;flex-direction:column;gap:5px;flex:1;";
-
-        const statusLine = document.createElement("div");
-        statusLine.style.cssText =
-          "font-size:10px;color:#a1a1aa;text-align:center;background:#18181f;padding:5px 6px;border-radius:6px;border:1px solid #27272a;";
 
         const getProps = () => ({
           shoulders: findWidget(this, "shoulders")?.value || "balanced",
@@ -786,76 +956,51 @@ app.registerExtension({
           if (!w) return;
           activeRegion = region;
           const opts = BODY_REGION_OPTIONS[region] || [];
-          const idx = opts.indexOf(w.value);
-          w.value = opts[(idx + 1) % opts.length];
-          const presetW = findWidget(this, "build_preset");
-          if (presetW) presetW.value = "Custom";
+          w.value = opts[(opts.indexOf(w.value) + 1) % opts.length];
+          const pw = findWidget(this, "build_preset");
+          if (pw) pw.value = "Custom";
           updateUI();
-          app.graph.setDirtyCanvas(true, true);
         };
 
         const updateUI = () => {
           const props = getProps();
           const hVal = findWidget(this, "height")?.value || '5\'6" (168 cm)';
-          const presetVal = findWidget(this, "build_preset")?.value || "Fit Curvy";
-          const hScale = HEIGHT_SCALES[hVal] ?? 1.0;
-
           heightBadge.textContent = hVal.split(" ")[0];
-          figureGroup.style.transform = `scaleY(${hScale})`;
-          bodyPath.setAttribute(
-            "d",
-            viewMode === "side" ? buildSideProfilePath(props) : buildMannequinPath(props)
-          );
-
+          figureGroup.style.transform = `scaleY(${HEIGHT_SCALES[hVal] ?? 1.0})`;
+          bodyPath.setAttribute("d", viewMode === "side" ? buildSideProfilePath(props) : buildMannequinPath(props));
           frontTab.classList.toggle("active", viewMode === "front");
           sideTab.classList.toggle("active", viewMode === "side");
-
           Object.entries(hitElements).forEach(([reg, el]) => {
-            const isAct = reg === activeRegion;
-            el.setAttribute("fill-opacity", isAct ? "0.22" : "0");
-            el.setAttribute("stroke", isAct ? "#a5b4fc" : "transparent");
+            el.setAttribute("fill-opacity", reg === activeRegion ? "0.22" : "0");
+            el.setAttribute("stroke", reg === activeRegion ? "#a5b4fc" : "transparent");
           });
-
           legend.innerHTML = "";
           Object.keys(BODY_REGION_OPTIONS).forEach((region) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = `cs-legend-btn${region === activeRegion ? " active" : ""}`;
-            btn.innerHTML = `<span style="text-transform:capitalize;opacity:.85">${region}</span><span style="font-weight:700;color:#c7d2fe">${props[region]}</span>`;
+            btn.innerHTML = `<span style="text-transform:capitalize;opacity:.85">${region}</span><strong style="color:#c7d2fe">${props[region]}</strong>`;
             btn.onclick = () => cycleRegion(region);
             legend.appendChild(btn);
           });
-
-          statusLine.innerHTML = `Preset: <strong style="color:#c7d2fe">${presetVal}</strong> • Active: <strong style="color:#f4f4f5;text-transform:capitalize">${activeRegion}</strong>`;
         };
 
-        frontTab.onclick = () => {
-          viewMode = "front";
-          updateUI();
-        };
-        sideTab.onclick = () => {
-          viewMode = "side";
-          updateUI();
-        };
+        frontTab.onclick = () => { viewMode = "front"; updateUI(); };
+        sideTab.onclick = () => { viewMode = "side"; updateUI(); };
 
-        const syncWidgetCallback = (w, extraFn) => {
+        const sync = (w, fn) => {
           if (!w) return;
           const prev = w.callback;
           w.callback = function (...args) {
             const r = prev?.apply(this, args);
-            extraFn?.(args[0]);
+            fn?.(args[0]);
             updateUI();
             return r;
           };
         };
-
-        Object.keys(BODY_REGION_OPTIONS).forEach((region) => {
-          syncWidgetCallback(findWidget(this, region), () => {
-            activeRegion = region;
-          });
-        });
-        syncWidgetCallback(findWidget(this, "height"));
-        syncWidgetCallback(findWidget(this, "build_preset"), (val) => {
+        Object.keys(BODY_REGION_OPTIONS).forEach((r) => sync(findWidget(this, r), () => { activeRegion = r; }));
+        sync(findWidget(this, "height"));
+        sync(findWidget(this, "build_preset"), (val) => {
           const preset = BUILD_PRESET_MAP[val];
           if (!preset) return;
           Object.entries(preset).forEach(([k, v]) => {
@@ -865,7 +1010,7 @@ app.registerExtension({
         });
 
         bodyRow.append(svg, legend);
-        container.append(header, topBar, bodyRow, statusLine);
+        container.append(headBar, topBar, bodyRow);
         updateUI();
 
         this.addDOMWidget("body_silhouette_panel", "div", container, { serialize: false });
@@ -874,39 +1019,88 @@ app.registerExtension({
       };
     }
 
-    // ==================== 03. GALLERY ====================
+    // ==================== 03. RESULTS / GALLERY ====================
     if (nodeData.name === "CharacterStudioGallery") {
+      const onNodeCreated = nodeType.prototype.onNodeCreated;
+      nodeType.prototype.onNodeCreated = function () {
+        const res = onNodeCreated?.apply(this, arguments);
+        const takes = [];
+
+        const root = document.createElement("div");
+        root.className = "cs-root";
+        const head = document.createElement("div");
+        head.className = "cs-sec-head";
+        const label = document.createElement("span");
+        label.className = "cs-sec-label";
+        label.textContent = "RESULTS";
+        const badge = document.createElement("span");
+        badge.className = "cs-clear-all";
+        badge.textContent = "NO TAKES YET";
+        head.append(label, badge);
+
+        const stage = document.createElement("div");
+        stage.style.cssText =
+          "min-height:200px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;color:#6b7280;font-size:10px;letter-spacing:0.06em;";
+        stage.textContent = "RUN TO SEE YOUR RESULTS";
+
+        const foot = document.createElement("div");
+        foot.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;";
+        const regenBtn = document.createElement("button");
+        regenBtn.type = "button";
+        regenBtn.className = "cs-run-btn";
+        regenBtn.textContent = "REGENERATE";
+        regenBtn.onclick = () => app.queuePrompt?.(0, 1);
+
+        const dlAllBtn = document.createElement("button");
+        dlAllBtn.type = "button";
+        dlAllBtn.className = "cs-btn-dark";
+        dlAllBtn.style.padding = "9px";
+        dlAllBtn.textContent = "DOWNLOAD ALL";
+        dlAllBtn.onclick = () => {
+          takes.forEach((t) => {
+            const a = document.createElement("a");
+            a.href = t.url;
+            a.download = t.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          });
+        };
+        foot.append(regenBtn, dlAllBtn);
+        root.append(head, stage, foot);
+
+        this._csUpdateResults = (imgs) => {
+          if (!imgs.length) return;
+          if (!takes.length) stage.innerHTML = "";
+          imgs.forEach((info) => {
+            const url = api.apiURL(
+              `/view?filename=${encodeURIComponent(info.filename)}&subfolder=${encodeURIComponent(
+                info.subfolder || ""
+              )}&type=${encodeURIComponent(info.type || "output")}`
+            );
+            takes.push({ url, filename: info.filename });
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = info.filename;
+            a.title = `Download ${info.filename}`;
+            const img = document.createElement("img");
+            img.src = url;
+            img.style.cssText = "width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid #2e3240;";
+            a.appendChild(img);
+            stage.prepend(a);
+          });
+          badge.textContent = `${takes.length} TAKE${takes.length > 1 ? "S" : ""}`;
+        };
+
+        this.addDOMWidget("results_panel", "div", root, { serialize: false });
+        this.size = [Math.max(this.size[0], 340), Math.max(this.size[1], 360)];
+        return res;
+      };
+
       const onExecuted = nodeType.prototype.onExecuted;
       nodeType.prototype.onExecuted = function (message) {
         onExecuted?.apply(this, arguments);
-        const imgs = message?.images || [];
-        if (!imgs.length) return;
-
-        let strip = this._csGalleryStrip;
-        if (!strip) {
-          strip = document.createElement("div");
-          strip.style.cssText =
-            "display:flex;gap:6px;overflow-x:auto;padding:6px;background:#18181b;border-radius:8px;border:1px solid #27272a;";
-          this._csGalleryStrip = strip;
-          this.addDOMWidget("gallery_strip", "div", strip, { serialize: false });
-        }
-
-        imgs.forEach((info) => {
-          const url = api.apiURL(
-            `/view?filename=${encodeURIComponent(info.filename)}&subfolder=${encodeURIComponent(
-              info.subfolder || ""
-            )}&type=${encodeURIComponent(info.type || "output")}`
-          );
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = info.filename;
-          a.title = `Download ${info.filename}`;
-          const img = document.createElement("img");
-          img.src = url;
-          img.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:4px;border:1px solid #3f3f46;";
-          a.appendChild(img);
-          strip.prepend(a);
-        });
+        this._csUpdateResults?.(message?.images || []);
       };
     }
   },
