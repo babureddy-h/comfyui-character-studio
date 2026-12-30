@@ -166,9 +166,9 @@
     },
     {
       "id": 8,
-      "type": "VAEDecode",
+      "type": "VAEDecodeTiled",
       "pos": [1350, 840],
-      "size": [210, 46],
+      "size": [220, 150],
       "flags": {},
       "order": 6,
       "mode": 0,
@@ -179,7 +179,8 @@
       "outputs": [
         { "name": "IMAGE", "type": "IMAGE", "links": [15], "slot_index": 0 }
       ],
-      "properties": { "Node name for S&R": "VAEDecode" }
+      "properties": { "Node name for S&R": "VAEDecodeTiled" },
+      "widgets_values": [512, 64, 64, 8]
     }
   ],
   "links": [
