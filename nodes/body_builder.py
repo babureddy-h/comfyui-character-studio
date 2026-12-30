@@ -187,15 +187,30 @@ class CharacterStudioBodyBuilder:
                 traits.append(f"{val.lower()} {label}")
 
         ref_token = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if model_preset == "MiniMax H3" else "Image 1")
-        clean_outfit = outfit.strip() if outfit and outfit.strip().lower() != "auto" else "a simple matching black cotton bra and underwear"
+        raw_outfit = outfit.strip() if outfit and outfit.strip().lower() != "auto" else ""
         clean_body_notes = body_notes.strip() if body_notes and body_notes.strip().lower() != "auto" else ""
         clean_notes = notes.strip() if notes and notes.strip().lower() != "auto" else ""
         possessive = "her" if gender == "WOMAN" else "his"
 
+        # Respect the user's exact 02 OUTFIT input without forcing default underwear
+        # over a blank field when body_notes/notes already describe the attire.
+        if raw_outfit:
+            lo = raw_outfit.lower()
+            if lo.startswith("wearing "):
+                outfit_clause = raw_outfit
+            elif lo in ("none", "no clothes", "no outfit", "unclothed", "nude", "naked"):
+                outfit_clause = raw_outfit
+            else:
+                outfit_clause = f"wearing {raw_outfit}"
+        elif not clean_body_notes and not clean_notes:
+            outfit_clause = "wearing a simple matching black cotton bra and underwear"
+        else:
+            outfit_clause = ""
+
         if mode == "EDIT":
             parts = [f"Edit {ref_token}: keep the exact same face, identity, expression, hair, and natural youthful skin tone, and adjust only the body proportions to " + (", ".join(traits) if traits else "match target build")]
-            if clean_outfit:
-                parts.append(f"wearing {clean_outfit}")
+            if outfit_clause:
+                parts.append(outfit_clause)
             if clean_body_notes:
                 parts.append(clean_body_notes)
             if clean_notes:
@@ -216,8 +231,8 @@ class CharacterStudioBodyBuilder:
                 )
             if traits:
                 parts.append("body structure and proportions: " + ", ".join(traits))
-            if clean_outfit:
-                parts.append(f"wearing {clean_outfit}")
+            if outfit_clause:
+                parts.append(outfit_clause)
             if clean_body_notes:
                 parts.append(clean_body_notes)
             if clean_notes:

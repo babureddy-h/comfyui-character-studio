@@ -1465,7 +1465,8 @@ app.registerExtension({
         outfitIn.className = "cs-notes";
         outfitIn.style.minHeight = "32px";
         outfitIn.style.resize = "none";
-        outfitIn.value = findWidget(this, "outfit")?.value || "a simple matching black cotton bra and underwear";
+        outfitIn.placeholder = "e.g. red silk dress, black activewear";
+        outfitIn.value = findWidget(this, "outfit")?.value ?? "";
         outfitIn.oninput = () => {
           const w = findWidget(this, "outfit");
           if (w) w.value = outfitIn.value;
