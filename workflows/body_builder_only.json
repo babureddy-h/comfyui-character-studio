@@ -1,6 +1,6 @@
 {
-  "last_node_id": 10,
-  "last_link_id": 19,
+  "last_node_id": 9,
+  "last_link_id": 18,
   "nodes": [
     {
       "id": 1,
@@ -58,7 +58,7 @@
       "order": 7,
       "mode": 0,
       "inputs": [
-        { "name": "images", "type": "IMAGE", "link": 19 },
+        { "name": "images", "type": "IMAGE", "link": 15 },
         { "name": "metadata_json", "type": "STRING", "link": 6 }
       ],
       "outputs": [
@@ -180,25 +180,6 @@
       ],
       "properties": { "Node name for S&R": "VAEDecodeTiled" },
       "widgets_values": [512, 64, 64, 8]
-    },
-    {
-      "id": 10,
-      "type": "CharacterStudioUpscaler",
-      "pos": [1600, 840],
-      "size": [270, 150],
-      "flags": {},
-      "order": 7,
-      "mode": 0,
-      "inputs": [
-        { "name": "images", "type": "IMAGE", "link": 15 },
-        { "name": "upscale_model", "type": "UPSCALE_MODEL", "link": null }
-      ],
-      "outputs": [
-        { "name": "images", "type": "IMAGE", "links": [19], "slot_index": 0 },
-        { "name": "resolution_info", "type": "STRING", "links": [], "slot_index": 1 }
-      ],
-      "properties": { "Node name for S&R": "CharacterStudioUpscaler" },
-      "widgets_values": ["Original (Off)", "Lanczos (Sharp, Built-in)", 0.15]
     }
   ],
   "links": [
@@ -215,11 +196,10 @@
     [12, 6, 1, 7, 2, "CONDITIONING"],
     [13, 6, 2, 7, 3, "LATENT"],
     [14, 7, 0, 8, 0, "LATENT"],
-    [15, 8, 0, 10, 0, "IMAGE"],
+    [15, 8, 0, 9, 0, "IMAGE"],
     [16, 1, 5, 6, 8, "IMAGE"],
     [17, 5, 0, 6, 6, "VAE"],
-    [18, 1, 6, 6, 9, "INT"],
-    [19, 10, 0, 9, 0, "IMAGE"]
+    [18, 1, 6, 6, 9, "INT"]
   ],
   "groups": [
     {
@@ -230,7 +210,7 @@
     },
     {
       "title": "Qwen-Image 2.1 Turbo Backend (auto-synced by Body Builder model selector)",
-      "bounding": [20, 800, 1880, 330],
+      "bounding": [20, 800, 1600, 330],
       "color": "#2f4f4f",
       "font_size": 18
     }

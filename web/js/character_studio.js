@@ -1918,6 +1918,73 @@ app.registerExtension({
           a.remove();
         };
 
+        const upscaleTake = async (take, targetLabel, btnEl) => {
+          const origTxt = btnEl.textContent;
+          btnEl.disabled = true;
+          btnEl.textContent = "…";
+          badge.textContent = `UPSCALING ${targetLabel}…`;
+          try {
+            const resp = await api.fetchApi("/character_studio/upscale", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                filename: take.filename,
+                subfolder: take.subfolder || "",
+                target: targetLabel,
+                sharpen: 0.15,
+              }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+            const url = api.apiURL(
+              `/view?filename=${encodeURIComponent(data.filename)}&subfolder=${encodeURIComponent(
+                data.subfolder || ""
+              )}&type=${encodeURIComponent(data.type || "output")}`
+            );
+            const newTake = {
+              url,
+              filename: data.filename,
+              subfolder: data.subfolder || "",
+              type: data.type || "output",
+              dims: `${data.width}×${data.height}`,
+            };
+            takes.unshift(newTake);
+            zoomedTake = newTake;
+            renderStage();
+          } catch (err) {
+            console.error("[CharacterStudio] Upscale failed:", err);
+            badge.textContent = `UPSCALE FAILED`;
+            btnEl.textContent = origTxt;
+            btnEl.disabled = false;
+          }
+        };
+
+        const makeUpscaleBar = (take, compact = false) => {
+          const bar = document.createElement("div");
+          bar.style.cssText = compact
+            ? "position:absolute;left:8px;bottom:8px;display:flex;gap:3px;"
+            : "display:flex;gap:6px;width:100%;";
+          [
+            ["2K", "2K (2048px)"],
+            ["4K", "4K (3840px)"],
+            ["8K", "8K (7680px)"],
+          ].forEach(([lbl, targetVal]) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = compact ? lbl : `↑ ${lbl}`;
+            b.title = `Upscale ${take.filename} to ${targetVal}`;
+            b.style.cssText = compact
+              ? "height:24px;padding:0 6px;border-radius:4px;border:1px solid rgba(56,189,248,0.45);background:rgba(9,18,30,0.88);color:#7dd3fc;cursor:pointer;font-size:9px;font-weight:700;"
+              : "flex:1;padding:7px 4px;border-radius:5px;border:1px solid rgba(56,189,248,0.45);background:#0c1e33;color:#7dd3fc;cursor:pointer;font-size:10px;font-weight:700;";
+            b.onclick = (e) => {
+              e.stopPropagation();
+              upscaleTake(take, targetVal, b);
+            };
+            bar.appendChild(b);
+          });
+          return bar;
+        };
+
         const renderStage = () => {
           if (!takes.length) {
             stage.style.display = "flex";
@@ -1925,7 +1992,9 @@ app.registerExtension({
             badge.textContent = "NO TAKES YET";
             return;
           }
-          badge.textContent = `${takes.length} TAKE${takes.length > 1 ? "S" : ""}`;
+          badge.textContent = `${takes.length} TAKE${takes.length > 1 ? "S" : ""}${
+            zoomedTake?.dims ? ` · ${zoomedTake.dims}` : ""
+          }`;
           stage.innerHTML = "";
 
           if (zoomedTake) {
@@ -1934,9 +2003,11 @@ app.registerExtension({
             wrap.style.cssText = "display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;";
             const bigImg = document.createElement("img");
             bigImg.src = zoomedTake.url;
-            bigImg.style.cssText = "width:100%;max-height:540px;object-fit:contain;border-radius:6px;cursor:zoom-out;border:1px solid #2e3240;";
+            bigImg.style.cssText = "width:100%;max-height:500px;object-fit:contain;border-radius:6px;cursor:zoom-out;border:1px solid #2e3240;";
             bigImg.title = "Click to return to grid";
             bigImg.onclick = () => { zoomedTake = null; renderStage(); };
+
+            const upBar = makeUpscaleBar(zoomedTake, false);
 
             const zBtns = document.createElement("div");
             zBtns.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;";
@@ -1953,7 +2024,7 @@ app.registerExtension({
             dlOne.textContent = "DOWNLOAD";
             dlOne.onclick = () => downloadFile(zoomedTake.url, zoomedTake.filename);
             zBtns.append(backBtn, dlOne);
-            wrap.append(bigImg, zBtns);
+            wrap.append(bigImg, upBar, zBtns);
             stage.appendChild(wrap);
             return;
           }
@@ -1968,14 +2039,15 @@ app.registerExtension({
             img.style.cssText = `width:100%;height:${takes.length === 1 ? "480px" : "260px"};object-fit:contain;background:#07080b;border-radius:6px;border:1px solid #2e3240;display:block;`;
             img.title = "Click to zoom";
             img.onclick = () => { zoomedTake = t; renderStage(); };
+            const upCompact = makeUpscaleBar(t, true);
             const dlBtn = document.createElement("button");
             dlBtn.type = "button";
             dlBtn.textContent = "↓";
             dlBtn.title = `Download ${t.filename}`;
             dlBtn.style.cssText =
-              "position:absolute;right:8px;bottom:8px;width:26px;height:26px;border-radius:5px;border:1px solid rgba(255,255,255,0.25);background:rgba(9,9,11,0.85);color:#fff;cursor:pointer;font-size:13px;line-height:1;padding:0;";
+              "position:absolute;right:8px;bottom:8px;width:26px;height:24px;border-radius:4px;border:1px solid rgba(255,255,255,0.25);background:rgba(9,9,11,0.85);color:#fff;cursor:pointer;font-size:13px;line-height:1;padding:0;";
             dlBtn.onclick = (e) => { e.stopPropagation(); downloadFile(t.url, t.filename); };
-            card.append(img, dlBtn);
+            card.append(img, upCompact, dlBtn);
             stage.appendChild(card);
           });
         };
@@ -2009,7 +2081,12 @@ app.registerExtension({
                 info.subfolder || ""
               )}&type=${encodeURIComponent(info.type || "output")}`
             );
-            takes.unshift({ url, filename: info.filename });
+            takes.unshift({
+              url,
+              filename: info.filename,
+              subfolder: info.subfolder || "",
+              type: info.type || "output",
+            });
           });
           zoomedTake = null;
           renderStage();
