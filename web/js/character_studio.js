@@ -1233,7 +1233,7 @@ app.registerExtension({
         shoulders: {
           label: "SHOULDERS",
           side: "left",
-          options: ["Auto", "Narrow", "Balanced", "Broad", "Very broad"],
+          options: ["Auto", "Narrow", "Balanced", "Broad", "Very broad", "Athletic"],
           anchor3d: [-0.17, 0.19, 0.01],
         },
         waist: {
@@ -1276,13 +1276,13 @@ app.registerExtension({
         arms: {
           label: "ARMS",
           side: "right",
-          options: ["Auto", "Slender", "Toned", "Athletic", "Muscular"],
+          options: ["Auto", "Slender", "Toned", "Athletic", "Muscular", "Soft"],
           anchor3d: [0.21, 0.30, 0.0],
         },
         calves: {
           label: "CALVES",
           side: "right",
-          options: ["Auto", "Slim", "Toned", "Athletic", "Muscular"],
+          options: ["Auto", "Slim", "Slender", "Toned", "Athletic", "Full", "Muscular"],
           anchor3d: [0.07, 0.83, -0.03],
         },
       };
@@ -1331,6 +1331,7 @@ app.registerExtension({
         let openCalloutKey = null;
         let yawDeg = 0;
         let pitchDeg = 6;
+        let showSkin = false;
         let dragging = false;
         let lastX = 0;
         let lastY = 0;
@@ -1491,7 +1492,24 @@ app.registerExtension({
 
         const bodyHead = document.createElement("div");
         bodyHead.className = "cs-sec-head";
-        bodyHead.innerHTML = `<span class="cs-sec-label">04 BODY</span><span style="font-size:8px;color:#38bdf8;letter-spacing:0.08em;margin-left:8px;">360° WIREFRAME</span>`;
+        bodyHead.innerHTML = `<span class="cs-sec-label">04 BODY</span><span style="font-size:8px;color:#38bdf8;letter-spacing:0.08em;margin-left:8px;">360° HUMAN MESH</span>`;
+        const skinToggleBtn = document.createElement("button");
+        skinToggleBtn.type = "button";
+        skinToggleBtn.textContent = "SKIN: OFF";
+        skinToggleBtn.style.cssText =
+          "margin-left:auto;margin-right:6px;background:#0d2136;border:1px solid #1e4b73;color:#7dd3fc;font-size:8px;font-weight:700;letter-spacing:0.06em;border-radius:4px;padding:2px 8px;cursor:pointer;";
+        skinToggleBtn.onclick = (e) => {
+          e.stopPropagation();
+          showSkin = !showSkin;
+          skinToggleBtn.textContent = showSkin ? "SKIN: ON" : "SKIN: OFF";
+          skinToggleBtn.style.background = showSkin ? "#e0a587" : "#0d2136";
+          skinToggleBtn.style.borderColor = showSkin ? "#f5c4a8" : "#1e4b73";
+          skinToggleBtn.style.color = showSkin ? "#1c120d" : "#7dd3fc";
+          bodyStage.style.background = showSkin
+            ? "radial-gradient(circle at 50% 42%, #242b38 0%, #141820 65%, #0c0f15 100%)"
+            : "radial-gradient(circle at 50% 48%, #0e3252 0%, #091f36 62%, #061526 100%)";
+          renderWireAndLines();
+        };
         const resetBtn = document.createElement("button");
         resetBtn.type = "button";
         resetBtn.className = "cs-clear-all";
@@ -1519,7 +1537,7 @@ app.registerExtension({
           openCalloutKey = null;
           renderBody();
         };
-        bodyHead.appendChild(resetBtn);
+        bodyHead.append(skinToggleBtn, resetBtn);
 
         const bodyStage = document.createElement("div");
         bodyStage.style.cssText =
@@ -1632,7 +1650,7 @@ app.registerExtension({
           angleBadge.textContent = `${normYaw}°`;
 
           const getVal = (k) => String(findWidget(this, k)?.value || "Auto");
-          const anchors = hm08View ? hm08View.render(getVal, isMan, yawDeg, pitchDeg) : {};
+          const anchors = hm08View ? hm08View.render(getVal, isMan, yawDeg, pitchDeg, showSkin) : {};
           const stageRect = bodyStage.getBoundingClientRect();
           const canvasRect = wireCanvas.getBoundingClientRect();
 

@@ -1,8 +1,10 @@
 /**
- * HM08 WebGL 3D Quad-Wireframe Human Body Renderer (CC0 MakeHuman HM08).
+ * HM08 WebGL 3D Human Body Renderer (CC0 MakeHuman HM08).
  * Loads ./hm08_body.bin once (100% offline, zero CDN) and renders real sculpted
- * female & male anatomical quad meshes with live morph targets for all 11 Body
- * Builder controls and smooth 360-degree rotation.
+ * female & male anatomical quad meshes in either:
+ *  - "wire": dense electric-cyan quad wireframe (matching blueprint reference)
+ *  - "skin": realistic studio-lit human skin shading with smooth vertex normals
+ * Supports live morph targets for all 11 Body Builder controls & 360° rotation.
  */
 
 let _hm08Promise = null;
@@ -53,8 +55,6 @@ export function loadHM08() {
         morphMap[m.name] = { count: m.count, idxs, deltas };
       }
 
-      // Precompute nearest vertex index for each anatomical callout anchor
-      // so dots ride directly on the moving morphed skin!
       const anchorVertIdx = { WOMAN: {}, MAN: {} };
       for (const g of ["WOMAN", "MAN"]) {
         const vs = g === "MAN" ? maleVerts : femaleVerts;
@@ -141,10 +141,11 @@ export function computeMorphWeights(getVal, isMan) {
   const sh = getVal("shoulders");
   if (sh === "Narrow") add("shoulders_dec", 0.95);
   else if (sh === "Balanced") add("shoulders_inc", 0.15);
+  else if (sh === "Athletic") add("shoulders_inc", 0.65);
   else if (sh === "Broad") add("shoulders_inc", 0.95);
   else if (sh === "Very broad") add("shoulders_inc", 1.50);
 
-  // Waist (true radial cinch/expand strictly on torso)
+  // Waist
   const wa = getVal("waist");
   if (wa === "Very slim") add("waist_narrow", 1.25);
   else if (wa === "Slim") add("waist_narrow", 0.75);
@@ -200,12 +201,14 @@ export function computeMorphWeights(getVal, isMan) {
   else if (ar === "Toned") add("arms_inc", 0.45);
   else if (ar === "Athletic") add("arms_inc", 1.0);
   else if (ar === "Muscular") add("arms_inc", 1.55);
+  else if (ar === "Soft") add("arms_dec", 0.35);
 
   // Calves
   const ca = getVal("calves");
-  if (ca === "Slim") add("calves_dec", 1.0);
+  if (ca === "Slim" || ca === "Slender") add("calves_dec", 1.0);
   else if (ca === "Toned") add("calves_inc", 0.45);
   else if (ca === "Athletic") add("calves_inc", 1.0);
+  else if (ca === "Full") add("calves_inc", 1.25);
   else if (ca === "Muscular") add("calves_inc", 1.55);
 
   const heightMap = {
@@ -240,15 +243,46 @@ function buildMorphedVerts(data, isMan, weights, outBuf) {
   }
 }
 
+function computeSmoothNormals(verts, tris, nt, nv, outNorm) {
+  outNorm.fill(0);
+  for (let t = 0; t < nt; t++) {
+    const i0 = tris[t * 3] * 3;
+    const i1 = tris[t * 3 + 1] * 3;
+    const i2 = tris[t * 3 + 2] * 3;
+    const ax = verts[i1] - verts[i0];
+    const ay = verts[i1 + 1] - verts[i0 + 1];
+    const az = verts[i1 + 2] - verts[i0 + 2];
+    const bx = verts[i2] - verts[i0];
+    const by = verts[i2 + 1] - verts[i0 + 1];
+    const bz = verts[i2 + 2] - verts[i0 + 2];
+    const nx = ay * bz - az * by;
+    const ny = az * bx - ax * bz;
+    const nz = ax * by - ay * bx;
+    outNorm[i0] += nx; outNorm[i0 + 1] += ny; outNorm[i0 + 2] += nz;
+    outNorm[i1] += nx; outNorm[i1 + 1] += ny; outNorm[i1 + 2] += nz;
+    outNorm[i2] += nx; outNorm[i2 + 1] += ny; outNorm[i2 + 2] += nz;
+  }
+  for (let i = 0; i < nv; i++) {
+    const k = i * 3;
+    const len = Math.hypot(outNorm[k], outNorm[k + 1], outNorm[k + 2]) || 1.0;
+    outNorm[k] /= len;
+    outNorm[k + 1] /= len;
+    outNorm[k + 2] /= len;
+  }
+}
+
 export class HM08Viewport {
   constructor(canvas, onReady) {
     this.canvas = canvas;
     this.data = null;
     this.morphed = null;
+    this.normals = null;
     this.gl = null;
     this.progLine = null;
     this.progFill = null;
+    this.progSkin = null;
     this.vboPos = null;
+    this.vboNorm = null;
     this.iboEdges = null;
     this.iboTris = null;
     this.lastKey = "";
@@ -259,6 +293,7 @@ export class HM08Viewport {
       this.data = d;
       if (d) {
         this.morphed = new Float32Array(d.nv * 3);
+        this.normals = new Float32Array(d.nv * 3);
         this._uploadStaticIndices();
       }
       onReady?.();
@@ -297,7 +332,7 @@ export class HM08Viewport {
       return p;
     };
 
-    const vsCommon = `
+    const vsWire = `
       attribute vec3 aPos;
       uniform mat4 uRot;
       uniform vec2 uScale;
@@ -306,14 +341,12 @@ export class HM08Viewport {
       varying float vDepth;
       void main() {
         vec4 p = uRot * vec4(aPos.x, aPos.y - uCenterY, aPos.z, 1.0);
-        float zDist = uFov - p.z;
-        float k = uFov / zDist;
+        float k = uFov / (uFov - p.z);
         gl_Position = vec4(p.x * uScale.x * k, p.y * uScale.y * k, -p.z * 0.8, 1.0);
         vDepth = p.z;
       }
     `;
 
-    // Wireframe cyan shader: front edges bright electric cyan, back edges dimmer teal
     const fsLine = `
       precision mediump float;
       varying float vDepth;
@@ -327,7 +360,6 @@ export class HM08Viewport {
       }
     `;
 
-    // Translucent dark-navy body core for clean X-ray holographic depth
     const fsFill = `
       precision mediump float;
       void main() {
@@ -335,9 +367,71 @@ export class HM08Viewport {
       }
     `;
 
-    this.progLine = link(vsCommon, fsLine);
-    this.progFill = link(vsCommon, fsFill);
+    const vsSkin = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      uniform mat4 uRot;
+      uniform vec2 uScale;
+      uniform float uCenterY;
+      uniform float uFov;
+      varying vec3 vNormal;
+      varying float vHeight;
+      void main() {
+        vec4 p = uRot * vec4(aPos.x, aPos.y - uCenterY, aPos.z, 1.0);
+        float k = uFov / (uFov - p.z);
+        gl_Position = vec4(p.x * uScale.x * k, p.y * uScale.y * k, -p.z * 0.8, 1.0);
+        vNormal = (uRot * vec4(aNorm, 0.0)).xyz;
+        vHeight = clamp(aPos.y, 0.0, 1.0);
+      }
+    `;
+
+    // Studio-lit realistic human skin shader with subsurface wrap-lighting & soft rim
+    const fsSkin = `
+      precision mediump float;
+      varying vec3 vNormal;
+      varying float vHeight;
+      void main() {
+        vec3 N = normalize(vNormal);
+        if (!gl_FrontFacing) N = -N;
+        vec3 V = vec3(0.0, 0.0, 1.0);
+
+        // Warm natural human skin base with subtle height tone variation
+        vec3 baseSkin = mix(vec3(0.76, 0.56, 0.46), vec3(0.86, 0.67, 0.56), smoothstep(0.0, 0.85, vHeight));
+        vec3 sssTint = vec3(0.92, 0.48, 0.36);
+
+        // 3-point soft studio lighting
+        vec3 Lkey = normalize(vec3(0.45, 0.55, 0.72));
+        vec3 Lfill = normalize(vec3(-0.65, 0.15, 0.60));
+        vec3 Lrim = normalize(vec3(0.05, 0.42, -0.88));
+
+        float ndl = dot(N, Lkey);
+        float wrap = clamp((ndl + 0.38) / 1.38, 0.0, 1.0);
+        float sssBand = smoothstep(-0.30, 0.25, ndl) * (1.0 - smoothstep(0.08, 0.55, ndl));
+
+        float fill = clamp((dot(N, Lfill) + 0.30) / 1.30, 0.0, 1.0);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+        float rim = fresnel * (0.45 + 0.55 * max(dot(N, Lrim), 0.0));
+
+        // Soft skin oil specular sheen (subtle, never plastic!)
+        vec3 H = normalize(Lkey + V);
+        float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.13;
+
+        vec3 col = baseSkin * (0.16 + 0.74 * wrap + 0.22 * fill * vec3(0.88, 0.93, 1.02));
+        col += sssTint * sssBand * 0.11;
+        col += vec3(0.98, 0.84, 0.74) * spec;
+        col += vec3(0.70, 0.84, 0.98) * rim * 0.26;
+
+        // Subtle studio grounding shadow near feet
+        col *= mix(0.82, 1.0, smoothstep(0.0, 0.16, vHeight));
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    this.progLine = link(vsWire, fsLine);
+    this.progFill = link(vsWire, fsFill);
+    this.progSkin = link(vsSkin, fsSkin);
     this.vboPos = gl.createBuffer();
+    this.vboNorm = gl.createBuffer();
     this.iboEdges = gl.createBuffer();
     this.iboTris = gl.createBuffer();
   }
@@ -351,7 +445,7 @@ export class HM08Viewport {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.data.tris, gl.STATIC_DRAW);
   }
 
-  render(getVal, isMan, yawDeg, pitchDeg) {
+  render(getVal, isMan, yawDeg, pitchDeg, showSkin = false) {
     const rect = this.canvas.getBoundingClientRect();
     const cw = Math.max(180, Math.round(rect.width || 260));
     const ch = Math.max(260, Math.round(rect.height || 360));
@@ -361,7 +455,7 @@ export class HM08Viewport {
       this.canvas.height = ch * dpr;
     }
 
-    if (!this.data || !this.morphed) {
+    if (!this.data || !this.morphed || !this.normals) {
       return {};
     }
 
@@ -370,9 +464,12 @@ export class HM08Viewport {
     if (key !== this.lastKey) {
       this.lastKey = key;
       buildMorphedVerts(this.data, isMan, weights, this.morphed);
+      computeSmoothNormals(this.morphed, this.data.tris, this.data.nt, this.data.nv, this.normals);
       if (this.gl) {
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboPos);
         this.gl.bufferData(this.gl.ARRAY_BUFFER, this.morphed, this.gl.DYNAMIC_DRAW);
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboNorm);
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, this.normals, this.gl.DYNAMIC_DRAW);
       }
     }
 
@@ -385,56 +482,75 @@ export class HM08Viewport {
     const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
 
-    // Rotation matrix matching exact JS projection for callout dots
     const uRot = new Float32Array([
-      cosY,          -sinY * sinP,  -sinY * cosP, 0,
-      0,              cosP,         -sinP,        0,
-      sinY,           cosY * sinP,   cosY * cosP, 0,
-      0,              0,             0,           1,
+      cosY, -sinY * sinP, -sinY * cosP, 0,
+      0,     cosP,        -sinP,        0,
+      sinY,  cosY * sinP,  cosY * cosP, 0,
+      0,     0,            0,           1,
     ]);
 
     const aspect = cw / ch;
-    const fitY = (1.76 / baseH) * hScale; // fits comfortably top-to-bottom in clip space [-1..1]
+    const fitY = (1.76 / baseH) * hScale;
     const fitX = fitY / aspect;
 
-    if (this.gl && this.progLine && this.progFill) {
+    if (this.gl) {
       const gl = this.gl;
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.DEPTH_TEST);
 
-      // Pass 1: Faint dark-navy body occlusion core (back edges remain faintly visible!)
-      gl.useProgram(this.progFill);
-      const pLocF = gl.getAttribLocation(this.progFill, "aPos");
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
-      gl.enableVertexAttribArray(pLocF);
-      gl.vertexAttribPointer(pLocF, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(gl.getUniformLocation(this.progFill, "uRot"), false, uRot);
-      gl.uniform2f(gl.getUniformLocation(this.progFill, "uScale"), fitX, fitY);
-      gl.uniform1f(gl.getUniformLocation(this.progFill, "uCenterY"), centerY);
-      gl.uniform1f(gl.getUniformLocation(this.progFill, "uFov"), fov);
-      gl.depthMask(false);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
-      gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
+      if (showSkin && this.progSkin) {
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        gl.useProgram(this.progSkin);
+        const pLoc = gl.getAttribLocation(this.progSkin, "aPos");
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
+        gl.enableVertexAttribArray(pLoc);
+        gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
 
-      // Pass 2: Dense electric-cyan quad wireframe
-      gl.useProgram(this.progLine);
-      const pLocL = gl.getAttribLocation(this.progLine, "aPos");
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
-      gl.enableVertexAttribArray(pLocL);
-      gl.vertexAttribPointer(pLocL, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(gl.getUniformLocation(this.progLine, "uRot"), false, uRot);
-      gl.uniform2f(gl.getUniformLocation(this.progLine, "uScale"), fitX, fitY);
-      gl.uniform1f(gl.getUniformLocation(this.progLine, "uCenterY"), centerY);
-      gl.uniform1f(gl.getUniformLocation(this.progLine, "uFov"), fov);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboEdges);
-      gl.drawElements(gl.LINES, this.data.ne * 2, gl.UNSIGNED_SHORT, 0);
+        const nLoc = gl.getAttribLocation(this.progSkin, "aNorm");
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vboNorm);
+        gl.enableVertexAttribArray(nLoc);
+        gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.uniformMatrix4fv(gl.getUniformLocation(this.progSkin, "uRot"), false, uRot);
+        gl.uniform2f(gl.getUniformLocation(this.progSkin, "uScale"), fitX, fitY);
+        gl.uniform1f(gl.getUniformLocation(this.progSkin, "uCenterY"), centerY);
+        gl.uniform1f(gl.getUniformLocation(this.progSkin, "uFov"), fov);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
+        gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
+      } else if (this.progLine && this.progFill) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+
+        gl.useProgram(this.progFill);
+        const pLocF = gl.getAttribLocation(this.progFill, "aPos");
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
+        gl.enableVertexAttribArray(pLocF);
+        gl.vertexAttribPointer(pLocF, 3, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(this.progFill, "uRot"), false, uRot);
+        gl.uniform2f(gl.getUniformLocation(this.progFill, "uScale"), fitX, fitY);
+        gl.uniform1f(gl.getUniformLocation(this.progFill, "uCenterY"), centerY);
+        gl.uniform1f(gl.getUniformLocation(this.progFill, "uFov"), fov);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
+        gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
+
+        gl.useProgram(this.progLine);
+        const pLocL = gl.getAttribLocation(this.progLine, "aPos");
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPos);
+        gl.enableVertexAttribArray(pLocL);
+        gl.vertexAttribPointer(pLocL, 3, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(this.progLine, "uRot"), false, uRot);
+        gl.uniform2f(gl.getUniformLocation(this.progLine, "uScale"), fitX, fitY);
+        gl.uniform1f(gl.getUniformLocation(this.progLine, "uCenterY"), centerY);
+        gl.uniform1f(gl.getUniformLocation(this.progLine, "uFov"), fov);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboEdges);
+        gl.drawElements(gl.LINES, this.data.ne * 2, gl.UNSIGNED_SHORT, 0);
+      }
     }
 
-    // Project live morphed anchor vertices into CSS pixel coordinates on canvas
     const out = {};
     const idxs = this.data.anchorVertIdx[isMan ? "MAN" : "WOMAN"] || {};
     for (const [k, vi] of Object.entries(idxs)) {

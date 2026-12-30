@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-character-studio-suite"
-version = "0.4.2"
+version = "0.4.3"
 description = "Open-source ComfyUI custom node suite for ultra-realistic AI character creation: multi-reference Face Builder, interactive Body Builder silhouette, Character Sheet generator, and Gallery."
 readme = "README.md"
 license = { text = "MIT" }

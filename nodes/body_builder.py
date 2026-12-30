@@ -41,15 +41,15 @@ BUILD_PRESETS = [
     "Custom",
 ]
 
-SHOULDERS_OPTIONS = ["Auto", "Narrow", "Balanced", "Broad", "Athletic"]
+SHOULDERS_OPTIONS = ["Auto", "Narrow", "Balanced", "Broad", "Very broad", "Athletic"]
 WAIST_OPTIONS = ["Auto", "Very slim", "Slim", "Defined", "Average", "Soft"]
 HIPS_OPTIONS = ["Auto", "Narrow", "Balanced", "Wide", "Curvy"]
 THIGHS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Curvy", "Thick"]
 BUST_OPTIONS = ["Auto", "Small", "Medium", "Full", "Very full"]
 STOMACH_OPTIONS = ["Auto", "Flat", "Toned", "Defined abs", "Soft"]
 GLUTES_OPTIONS = ["Auto", "Slim", "Toned", "Sculpted", "Full"]
-ARMS_OPTIONS = ["Auto", "Slender", "Toned", "Muscular", "Soft"]
-CALVES_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Full"]
+ARMS_OPTIONS = ["Auto", "Slender", "Toned", "Athletic", "Muscular", "Soft"]
+CALVES_OPTIONS = ["Auto", "Slim", "Slender", "Toned", "Athletic", "Full", "Muscular"]
 
 
 class CharacterStudioBodyBuilder:
