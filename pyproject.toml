@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-character-studio-suite"
-version = "0.2.0"
+version = "0.2.1"
 description = "Open-source ComfyUI custom node suite for ultra-realistic AI character creation: multi-reference Face Builder, interactive Body Builder silhouette, Character Sheet generator, and Gallery."
 readme = "README.md"
 license = { text = "MIT" }
@@ -14,4 +14,5 @@ Issues = "https://github.com/babureddy-h/comfyui-character-studio/issues"
 [tool.comfy]
 PublisherId = "babureddy"
 DisplayName = "ComfyUI Character Studio"
-Icon = ""
+Icon = "https://raw.githubusercontent.com/babureddy-h/comfyui-character-studio/main/assets/banner.jpg"
+Banner = "https://raw.githubusercontent.com/babureddy-h/comfyui-character-studio/main/assets/banner.jpg"
