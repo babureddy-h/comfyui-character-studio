@@ -108,7 +108,7 @@
       "id": 1,
       "type": "CharacterStudioFaceBuilder",
       "pos": [890, 80],
-      "size": [360, 520],
+      "size": [680, 560],
       "flags": {},
       "order": 6,
       "mode": 0,
@@ -126,16 +126,18 @@
         { "name": "width", "type": "INT", "links": [3], "slot_index": 2 },
         { "name": "height", "type": "INT", "links": [4], "slot_index": 3 },
         { "name": "similarity_weight", "type": "FLOAT", "links": [], "slot_index": 4 },
-        { "name": "primary_face_ref", "type": "IMAGE", "links": [5, 6], "slot_index": 5 },
-        { "name": "ref_batch", "type": "IMAGE", "links": [], "slot_index": 6 },
-        { "name": "ref_count", "type": "INT", "links": [], "slot_index": 7 },
-        { "name": "face_config_json", "type": "STRING", "links": [7, 8, 9], "slot_index": 8 }
+        { "name": "batch_size", "type": "INT", "links": [], "slot_index": 5 },
+        { "name": "primary_face_ref", "type": "IMAGE", "links": [5, 6], "slot_index": 6 },
+        { "name": "ref_batch", "type": "IMAGE", "links": [], "slot_index": 7 },
+        { "name": "ref_count", "type": "INT", "links": [], "slot_index": 8 },
+        { "name": "face_config_json", "type": "STRING", "links": [7, 8, 9], "slot_index": 9 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
       "widgets_values": [
         "my_character",
         "3:4 Portrait (896x1152)",
         85,
+        1,
         "Face",
         "Hairstyle",
         "Skin tone",
@@ -150,7 +152,7 @@
     {
       "id": 2,
       "type": "CharacterStudioRefRouter",
-      "pos": [1310, 80],
+      "pos": [1630, 80],
       "size": [320, 230],
       "flags": {},
       "order": 7,
@@ -176,7 +178,7 @@
     {
       "id": 3,
       "type": "CharacterStudioConditioning",
-      "pos": [1310, 350],
+      "pos": [1630, 350],
       "size": [320, 250],
       "flags": {},
       "order": 8,
@@ -201,8 +203,8 @@
     {
       "id": 4,
       "type": "CharacterStudioBodyBuilder",
-      "pos": [1690, 80],
-      "size": [340, 480],
+      "pos": [2010, 80],
+      "size": [370, 560],
       "flags": {},
       "order": 9,
       "mode": 0,
@@ -232,7 +234,7 @@
     {
       "id": 5,
       "type": "CharacterStudioSheetBuilder",
-      "pos": [2090, 80],
+      "pos": [2440, 80],
       "size": [380, 260],
       "flags": {},
       "order": 10,
@@ -257,8 +259,8 @@
     {
       "id": 6,
       "type": "CharacterStudioGallery",
-      "pos": [2090, 380],
-      "size": [380, 220],
+      "pos": [2440, 380],
+      "size": [360, 400],
       "flags": {},
       "order": 11,
       "mode": 0,
@@ -281,11 +283,11 @@
     [2, 1, 1, 3, 2, "STRING"],
     [3, 1, 2, 3, 3, "INT"],
     [4, 1, 3, 3, 4, "INT"],
-    [5, 1, 5, 3, 6, "IMAGE"],
-    [6, 1, 5, 4, 1, "IMAGE"],
-    [7, 1, 8, 2, 0, "STRING"],
-    [8, 1, 8, 4, 0, "STRING"],
-    [9, 1, 8, 5, 0, "STRING"],
+    [5, 1, 6, 3, 6, "IMAGE"],
+    [6, 1, 6, 4, 1, "IMAGE"],
+    [7, 1, 9, 2, 0, "STRING"],
+    [8, 1, 9, 4, 0, "STRING"],
+    [9, 1, 9, 5, 0, "STRING"],
     [10, 4, 2, 5, 1, "STRING"],
     [11, 5, 3, 6, 1, "STRING"],
     [12, 7, 0, 1, 0, "IMAGE"],
@@ -303,20 +305,20 @@
   ],
   "groups": [
     {
-      "title": "1. Reference Images (Click 'choose file to upload' on any slot)",
+      "title": "1. Reference Images (Upload directly in Face Builder cards or here)",
       "bounding": [20, 20, 830, 740],
       "color": "#2f4f4f",
       "font_size": 18
     },
     {
-      "title": "2. Face Builder & Reference Tensor Router",
-      "bounding": [870, 20, 780, 620],
+      "title": "2. Face Builder (Studio UI) & Reference Tensor Router",
+      "bounding": [870, 20, 1100, 660],
       "color": "#3f4b8c",
       "font_size": 18
     },
     {
-      "title": "3. Body Builder, Character Sheet & Gallery",
-      "bounding": [1670, 20, 820, 620],
+      "title": "3. Body Builder, Character Sheet & Results Gallery",
+      "bounding": [1990, 20, 850, 780],
       "color": "#4b3f72",
       "font_size": 18
     }
