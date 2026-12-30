@@ -32,6 +32,7 @@ class CharacterStudioConditioning:
                 "latent_mode": (
                     [
                         "qwen_image21 (Vision Blend - New Face)",
+                        "qwen_image21 (Identity Lock - Ref Latent)",
                         "qwen_image21 (Edit / Pixel-Locked)",
                         "reference_latents (Edit Models)",
                         "empty_latent",
@@ -84,17 +85,18 @@ class CharacterStudioConditioning:
         has_refs = (ref_count > 0 or ref_image is not None) and (ref_batch is not None or ref_image is not None)
         src = ref_batch if (ref_batch is not None and ref_count > 0) else (ref_image if ref_image is not None else None)
         is_qwen21_vision = latent_mode == "qwen_image21 (Vision Blend - New Face)"
+        is_qwen21_idlock = latent_mode == "qwen_image21 (Identity Lock - Ref Latent)"
         is_qwen21_edit = latent_mode in ("qwen_image21 (Edit / Pixel-Locked)", "qwen_image21 (Edit / Multi-Ref)")
 
-        if (is_qwen21_vision or is_qwen21_edit) and src is not None and src.shape[0] > 0:
+        if (is_qwen21_vision or is_qwen21_idlock or is_qwen21_edit) and src is not None and src.shape[0] > 0:
             import comfy.utils
             import node_helpers
 
             images_vl = []
             ref_latents = []
-            # Keep reference VL resolution capped near native Qwen-Image 2.1 scale (<= 1024;
-            # 768 in Vision Blend so close-up portrait crops don't hijack full-body framing)
-            target_res = min(768, max(512, min(width, height))) if is_qwen21_vision else min(1024, max(512, min(width, height)))
+            # Keep Vision Blend & Identity Lock ref at 768 so close-up face crops
+            # don't override wide full-body framing; Edit keeps up to 1024.
+            target_res = min(768, max(512, min(width, height))) if (is_qwen21_vision or is_qwen21_idlock) else min(1024, max(512, min(width, height)))
             for i in range(src.shape[0]):
                 img = src[i:i + 1]
                 samples = img.movedim(-1, 1)
@@ -106,9 +108,11 @@ class CharacterStudioConditioning:
                 if s.shape[-1] > 3:
                     rgb = rgb * s[:, :, :, 3:] + (1.0 - s[:, :, :, 3:])
                 images_vl.append(rgb)
-                if is_qwen21_edit and vae is not None:
+                if (is_qwen21_idlock or is_qwen21_edit) and vae is not None:
                     ref_latents.append(vae.encode(s))
 
+            # Native Qwen-Image 2.1 behavior: keep_vision=False when reference_latents
+            # are attached so DiT locks directly onto exact face geometry & skin tone.
             keep_vision = is_qwen21_vision or len(ref_latents) == 0
             pos = self._encode_text(clip, positive_prompt, images_vl=images_vl, keep_vision=keep_vision)
             neg = self._encode_text(clip, negative_prompt, images_vl=images_vl, keep_vision=keep_vision)

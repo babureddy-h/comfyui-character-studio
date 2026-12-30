@@ -1840,7 +1840,7 @@ app.registerExtension({
           if (modelSelect.value === "Qwen-Image 2.1 (Local)" && app.graph?._nodes) {
             app.graph._nodes.forEach((n) => {
               if (n.type === "CharacterStudioConditioning") {
-                setWidgetValue(n, "latent_mode", "qwen_image21 (Vision Blend - New Face)", { matchOptions: true });
+                setWidgetValue(n, "latent_mode", "qwen_image21 (Identity Lock - Ref Latent)", { matchOptions: true });
               }
             });
           }

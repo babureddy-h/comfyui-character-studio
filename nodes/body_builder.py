@@ -226,8 +226,11 @@ class CharacterStudioBodyBuilder:
             ]
             if ref_count > 0:
                 parts.append(
-                    f"use the exact same face, facial structure, eyes, eyebrows, nose, lips, hair color, hairstyle, and smooth natural youthful skin tone of the {subject_word} from {ref_token}, "
-                    f"without copying the close-up portrait framing or crop of {ref_token}"
+                    f"use the exact same young {subject_word} from {ref_token}: identical youthful age, soft full cheeks, exact eye shape and color, "
+                    f"eyebrows, nose, full lips, jawline, hairstyle, hair color, and exact smooth skin color and tone of {ref_token}, "
+                    f"with completely uniform matching skin tone from face through neck, chest, arms, torso, and legs — "
+                    f"no tanning, no bronzing, no orange cast, no blotchy freckles, no aging lines, "
+                    f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
             if traits:
                 parts.append("body structure and proportions: " + ", ".join(traits))
@@ -239,7 +242,7 @@ class CharacterStudioBodyBuilder:
                 parts.append(clean_notes)
             parts.append(
                 f"clean seamless light-grey cyclorama studio background and floor, arms relaxed naturally at {possessive} sides, "
-                "natural human anatomy, smooth healthy natural skin matching the face reference, soft even diffused studio daylight, "
+                "natural human anatomy, neutral balanced 5500K diffused studio softbox lighting preserving true face skin tone, "
                 "sharp focus head to bare feet, 35mm full-body studio photograph"
             )
 

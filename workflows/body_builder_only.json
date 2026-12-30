@@ -141,7 +141,7 @@
         { "name": "latent", "type": "LATENT", "links": [13], "slot_index": 2 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioConditioning" },
-      "widgets_values": [1536, 2720, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Vision Blend - New Face)"]
+      "widgets_values": [1536, 2720, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Identity Lock - Ref Latent)"]
     },
     {
       "id": 7,
