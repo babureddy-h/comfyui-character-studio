@@ -1,0 +1,69 @@
+import torch
+
+
+class CharacterStudioConditioning:
+    """
+    All-in-one Conditioning & Latent helper node for Character Studio.
+    Encodes positive and negative prompts with the supplied CLIP and outputs
+    ready-to-sample CONDITIONING + LATENT tensors (either empty latent at
+    target width/height, or VAE-encoded reference latent for img2img edits).
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "clip": ("CLIP",),
+                "positive_prompt": ("STRING", {"forceInput": True}),
+                "negative_prompt": ("STRING", {"forceInput": True}),
+                "width": ("INT", {"default": 896, "min": 64, "max": 4096, "step": 8}),
+                "height": ("INT", {"default": 1152, "min": 64, "max": 4096, "step": 8}),
+                "batch_size": ("INT", {"default": 1, "min": 1, "max": 16}),
+                "latent_mode": (["empty_latent", "encode_ref_image"], {"default": "empty_latent"}),
+            },
+            "optional": {
+                "vae": ("VAE",),
+                "ref_image": ("IMAGE",),
+            },
+        }
+
+    RETURN_TYPES = ("CONDITIONING", "CONDITIONING", "LATENT")
+    RETURN_NAMES = ("positive", "negative", "latent")
+    FUNCTION = "encode_all"
+    CATEGORY = "Character Studio"
+
+    def _encode_text(self, clip, text: str):
+        tokens = clip.tokenize(text or "")
+        if hasattr(clip, "encode_from_tokens_scheduled"):
+            return clip.encode_from_tokens_scheduled(tokens)
+        cond, pooled = clip.encode_from_tokens(tokens, return_pooled=True)
+        return [[cond, {"pooled_output": pooled}]]
+
+    def encode_all(
+        self,
+        clip,
+        positive_prompt,
+        negative_prompt,
+        width=896,
+        height=1152,
+        batch_size=1,
+        latent_mode="empty_latent",
+        vae=None,
+        ref_image=None,
+    ):
+        pos = self._encode_text(clip, positive_prompt)
+        neg = self._encode_text(clip, negative_prompt)
+
+        if latent_mode == "encode_ref_image" and vae is not None and ref_image is not None:
+            pixels = ref_image[:1, :, :, :3]
+            samples = vae.encode(pixels)
+            if batch_size > 1:
+                samples = samples.repeat(batch_size, 1, 1, 1)
+            latent = {"samples": samples}
+        else:
+            latent_h = max(8, height // 8)
+            latent_w = max(8, width // 8)
+            samples = torch.zeros((batch_size, 4, latent_h, latent_w), dtype=torch.float32)
+            latent = {"samples": samples}
+
+        return (pos, neg, latent)

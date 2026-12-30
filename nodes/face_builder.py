@@ -79,7 +79,7 @@ class CharacterStudioFaceBuilder:
             },
         }
 
-    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "FLOAT", "IMAGE", "STRING")
+    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "FLOAT", "IMAGE", "IMAGE", "INT", "STRING")
     RETURN_NAMES = (
         "routing_prompt",
         "negative_prompt",
@@ -87,6 +87,8 @@ class CharacterStudioFaceBuilder:
         "height",
         "similarity_weight",
         "primary_face_ref",
+        "ref_batch",
+        "ref_count",
         "face_config_json",
     )
     FUNCTION = "build_face"
@@ -131,24 +133,31 @@ class CharacterStudioFaceBuilder:
         directives = []
         primary_ref = None
 
+        from .ref_router import _resize_tensor
+        import torch
+
+        batch_tensors = []
         for idx, img, tag in slots:
             if img is None:
                 continue
             if primary_ref is None or tag == "Face":
                 primary_ref = img
             resolved_tag = custom_tags.get(str(idx), "").strip() if tag == "Custom" else tag
-            if not resolved_tag or resolved_tag == "None":
-                continue
-            active_refs.append({"slot": idx, "tag": resolved_tag})
-            directives.append(f"take the exact {resolved_tag.lower()} from Image {idx}")
+            if resolved_tag and resolved_tag != "None":
+                active_refs.append({"slot": idx, "tag": resolved_tag})
+                directives.append(f"take the exact {resolved_tag.lower()} from Image {idx}")
+            if isinstance(img, torch.Tensor):
+                batch_tensors.append(_resize_tensor(img[:1], 1024, 1024, "center_crop"))
 
         if primary_ref is None:
-            try:
-                import torch
-                primary_ref = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
-            except ImportError:
-                import numpy as np
-                primary_ref = np.zeros((1, 64, 64, 3), dtype=np.float32)
+            primary_ref = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
+
+        if batch_tensors:
+            ref_batch = torch.cat(batch_tensors, dim=0)
+            ref_count = len(batch_tensors)
+        else:
+            ref_batch = primary_ref
+            ref_count = 0
 
         width, height = ASPECT_RATIOS.get(aspect_ratio, (896, 1152))
         similarity_weight = round(similarity / 100.0, 2)
@@ -190,5 +199,7 @@ class CharacterStudioFaceBuilder:
             height,
             similarity_weight,
             primary_ref,
+            ref_batch,
+            ref_count,
             json.dumps(config, indent=2),
         )
