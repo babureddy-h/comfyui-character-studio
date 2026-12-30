@@ -21,11 +21,12 @@ class CharacterStudioConditioning:
                 "height": ("INT", {"default": 1152, "min": 64, "max": 4096, "step": 8}),
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 16}),
                 "latent_channels": (["16 (SD3 / Flux / Z-Image)", "4 (SD1.5 / SDXL)"], {"default": "16 (SD3 / Flux / Z-Image)"}),
-                "latent_mode": (["empty_latent", "encode_ref_image"], {"default": "empty_latent"}),
+                "latent_mode": (["empty_latent", "reference_latents (Edit Models)", "encode_ref_image"], {"default": "empty_latent"}),
             },
             "optional": {
                 "vae": ("VAE",),
                 "ref_image": ("IMAGE",),
+                "ref_batch": ("IMAGE",),
             },
         }
 
@@ -53,9 +54,21 @@ class CharacterStudioConditioning:
         latent_mode="empty_latent",
         vae=None,
         ref_image=None,
+        ref_batch=None,
     ):
         pos = self._encode_text(clip, positive_prompt)
         neg = self._encode_text(clip, negative_prompt)
+
+        if latent_mode == "reference_latents (Edit Models)" and vae is not None:
+            src = ref_batch if ref_batch is not None else ref_image
+            if src is not None and src.shape[0] > 0:
+                try:
+                    import node_helpers
+                    ref_latents = [vae.encode(src[i:i + 1, :, :, :3]) for i in range(src.shape[0])]
+                    pos = node_helpers.conditioning_set_values(pos, {"reference_latents": ref_latents}, append=True)
+                    neg = node_helpers.conditioning_set_values(neg, {"reference_latents": ref_latents}, append=True)
+                except Exception:
+                    pass
 
         if latent_mode == "encode_ref_image" and vae is not None and ref_image is not None:
             pixels = ref_image[:1, :, :, :3]

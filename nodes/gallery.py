@@ -102,6 +102,6 @@ class CharacterStudioGallery:
             next_num += 1
 
         return {
-            "ui": {"images": ui_images},
+            "ui": {"cs_images": ui_images},
             "result": (json.dumps(saved_paths, indent=2),),
         }

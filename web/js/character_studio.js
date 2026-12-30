@@ -30,6 +30,97 @@ const FRAME_PRESETS = [
   { label: "2:3", value: "2:3 Portrait (832x1248)", w: 1664, h: 2496, ratio: [2, 3] },
 ];
 
+const MODEL_PRESETS = {
+  "Z-Image Turbo (Local)": {
+    unet: "z_image_turbo_bf16.safetensors",
+    clip: "qwen_3_4b.safetensors",
+    clipType: "lumina2",
+    vae: "ae.safetensors",
+    steps: 9,
+    cfg: 1.0,
+    sampler: "res_multistep",
+    scheduler: "simple",
+    latentMode: "empty_latent",
+  },
+  "Krea 2 Raw (Local)": {
+    unet: "krea2_raw_fp8_scaled.safetensors",
+    clip: "qwen3vl_4b_bf16.safetensors",
+    clipType: "krea2",
+    vae: "Wan2_1_VAE_fp32.safetensors",
+    steps: 8,
+    cfg: 1.0,
+    sampler: "euler",
+    scheduler: "simple",
+    latentMode: "empty_latent",
+  },
+  "MiniMax H3": {
+    unet: null,
+    clip: null,
+    clipType: "minimax",
+    vae: null,
+    steps: 20,
+    cfg: 3.5,
+    sampler: "euler",
+    scheduler: "simple",
+    latentMode: "reference_latents (Edit Models)",
+  },
+  "FLUX.1 Kontext": {
+    unet: null,
+    clip: null,
+    clipType: "flux",
+    vae: "ae.safetensors",
+    steps: 20,
+    cfg: 1.0,
+    sampler: "euler",
+    scheduler: "simple",
+    latentMode: "reference_latents (Edit Models)",
+  },
+  "Qwen-Image-Edit": {
+    unet: null,
+    clip: "qwen_3_4b.safetensors",
+    clipType: "qwen_image",
+    vae: null,
+    steps: 20,
+    cfg: 2.5,
+    sampler: "euler",
+    scheduler: "simple",
+    latentMode: "reference_latents (Edit Models)",
+  },
+};
+
+function applyModelPresetToGraph(presetName) {
+  const cfg = MODEL_PRESETS[presetName];
+  if (!cfg || !app.graph?._nodes) return;
+  for (const n of app.graph._nodes) {
+    if (n.type === "UNETLoader" && cfg.unet) {
+      const w = findWidget(n, "unet_name");
+      if (w) w.value = cfg.unet;
+    } else if (n.type === "CLIPLoader") {
+      const cw = findWidget(n, "clip_name");
+      const tw = findWidget(n, "type");
+      if (cw && cfg.clip) cw.value = cfg.clip;
+      if (tw && cfg.clipType) tw.value = cfg.clipType;
+    } else if (n.type === "VAELoader" && cfg.vae) {
+      const vw = findWidget(n, "vae_name");
+      if (vw) vw.value = cfg.vae;
+    } else if (n.type === "KSampler") {
+      const sw = findWidget(n, "steps");
+      const cf = findWidget(n, "cfg");
+      const sm = findWidget(n, "sampler_name");
+      const sc = findWidget(n, "scheduler");
+      if (sw) sw.value = cfg.steps;
+      if (cf) cf.value = cfg.cfg;
+      if (sm) sm.value = cfg.sampler;
+      if (sc) sc.value = cfg.scheduler;
+    } else if (n.type === "CharacterStudioConditioning") {
+      const lm = findWidget(n, "latent_mode");
+      if (lm) lm.value = cfg.latentMode;
+    }
+    n.setDirtyCanvas?.(true, true);
+  }
+  app.graph.setDirtyCanvas?.(true, true);
+}
+
 const GEN_CAPTIONS = {
   1: "ONE RENDER FROM THE PROMPT",
   2: "TWO RENDERS FROM THE PROMPT",
@@ -339,6 +430,38 @@ function ensureStyles() {
       line-height: 1.25;
       min-height: 20px;
     }
+    .cs-tag-popover {
+      background: #10121a;
+      border: 1px solid #6366f1;
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cs-tag-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      max-height: 112px;
+      overflow-y: auto;
+    }
+    .cs-tag-opt {
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid #2e3240;
+      background: #1a1d27;
+      color: #cbd5e1;
+      font-size: 8.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cs-tag-opt.selected {
+      background: #f4f4f5;
+      color: #09090b;
+      border-color: #f4f4f5;
+      font-weight: 800;
+    }
     .cs-tag-menu {
       width: 100%;
       background: #181b24;
@@ -480,6 +603,7 @@ app.registerExtension({
 
         hideRawWidgets(this, [
           "character_name",
+          "model_preset",
           "aspect_ratio",
           "similarity",
           "num_generations",
@@ -538,14 +662,26 @@ app.registerExtension({
         editBtn.type = "button";
         editBtn.className = "cs-mode-btn";
         editBtn.textContent = "EDIT";
-        const modelBadge = document.createElement("span");
-        modelBadge.className = "cs-mode-btn";
-        modelBadge.style.cursor = "default";
-        modelBadge.textContent = "LOCAL";
+        const modelSelect = document.createElement("select");
+        modelSelect.className = "cs-mode-btn";
+        modelSelect.style.maxWidth = "128px";
+        modelSelect.title = "Select generation model (auto-updates workflow loaders & sampler)";
+        Object.keys(MODEL_PRESETS).forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+        const mw = findWidget(this, "model_preset");
+        if (mw) modelSelect.value = mw.value;
+        modelSelect.onchange = () => {
+          if (mw) mw.value = modelSelect.value;
+          applyModelPresetToGraph(modelSelect.value);
+        };
         createBtn.onclick = () => { mode = "CREATE"; render(); };
         editBtn.onclick = () => { mode = "EDIT"; render(); };
 
-        topbar.append(nameCol, createBtn, editBtn, modelBadge);
+        topbar.append(nameCol, createBtn, editBtn, modelSelect);
 
         // Two-column main grid
         const mainGrid = document.createElement("div");
@@ -803,49 +939,55 @@ app.registerExtension({
             }
 
             if (openTagMenuSlot === i) {
-              const sel = document.createElement("select");
-              sel.className = "cs-tag-menu";
-              const ph = document.createElement("option");
-              ph.value = "";
-              ph.textContent = "Select tag to add...";
-              sel.appendChild(ph);
-              ATTRIBUTE_TAGS.filter((t) => !slotTags.includes(t)).forEach((optVal) => {
-                const opt = document.createElement("option");
-                opt.value = optVal;
-                opt.textContent = optVal;
-                sel.appendChild(opt);
-              });
-              const customOpt = document.createElement("option");
-              customOpt.value = "__custom__";
-              customOpt.textContent = "Custom tag...";
-              sel.appendChild(customOpt);
+              const pop = document.createElement("div");
+              pop.className = "cs-tag-popover";
 
+              const tgrid = document.createElement("div");
+              tgrid.className = "cs-tag-grid";
+              ATTRIBUTE_TAGS.forEach((optVal) => {
+                const pillBtn = document.createElement("button");
+                pillBtn.type = "button";
+                const isSel = slotTags.includes(optVal);
+                pillBtn.className = `cs-tag-opt${isSel ? " selected" : ""}`;
+                pillBtn.textContent = optVal;
+                pillBtn.onclick = () => {
+                  const next = isSel
+                    ? slotTags.filter((x) => x !== optVal)
+                    : [...slotTags, optVal];
+                  writeSlotTags(i, next);
+                  render();
+                };
+                tgrid.appendChild(pillBtn);
+              });
+
+              const customRow = document.createElement("div");
+              customRow.style.cssText = "display:flex;gap:4px;";
               const cin = document.createElement("input");
               cin.type = "text";
               cin.className = "cs-tag-menu";
-              cin.placeholder = "Type custom tag + Enter";
-              cin.style.display = "none";
+              cin.placeholder = "Custom tag + Enter";
               cin.onkeydown = (e) => {
                 if (e.key === "Enter" && cin.value.trim()) {
                   writeSlotTags(i, [...slotTags, cin.value.trim()]);
-                  openTagMenuSlot = null;
+                  cin.value = "";
                   render();
                 }
               };
-
-              sel.onchange = () => {
-                if (sel.value === "__custom__") {
-                  cin.style.display = "block";
-                  cin.focus();
-                  return;
+              const doneBtn = document.createElement("button");
+              doneBtn.type = "button";
+              doneBtn.className = "cs-btn-dark";
+              doneBtn.style.width = "46px";
+              doneBtn.textContent = "DONE";
+              doneBtn.onclick = () => {
+                if (cin.value.trim()) {
+                  writeSlotTags(i, [...slotTags, cin.value.trim()]);
                 }
-                if (sel.value) {
-                  writeSlotTags(i, [...slotTags, sel.value]);
-                  openTagMenuSlot = null;
-                  render();
-                }
+                openTagMenuSlot = null;
+                render();
               };
-              card.append(sel, cin);
+              customRow.append(cin, doneBtn);
+              pop.append(tgrid, customRow);
+              card.appendChild(pop);
             }
 
             if (slotTags.length) {
@@ -1130,7 +1272,7 @@ app.registerExtension({
 
         const stage = document.createElement("div");
         stage.style.cssText =
-          "position:relative;min-height:240px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;color:#6b7280;font-size:10px;letter-spacing:0.06em;";
+          "position:relative;min-height:500px;background:#0a0b0f;border:1px solid #242733;border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:center;justify-items:center;padding:10px;color:#6b7280;font-size:11px;letter-spacing:0.06em;";
         stage.textContent = "RUN TO SEE YOUR RESULTS";
 
         const downloadFile = (url, filename) => {
@@ -1144,6 +1286,7 @@ app.registerExtension({
 
         const renderStage = () => {
           if (!takes.length) {
+            stage.style.display = "flex";
             stage.textContent = "RUN TO SEE YOUR RESULTS";
             badge.textContent = "NO TAKES YET";
             return;
@@ -1152,24 +1295,27 @@ app.registerExtension({
           stage.innerHTML = "";
 
           if (zoomedTake) {
+            stage.style.display = "flex";
             const wrap = document.createElement("div");
-            wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;width:100%;align-items:center;";
+            wrap.style.cssText = "display:flex;flex-direction:column;gap:8px;width:100%;align-items:center;";
             const bigImg = document.createElement("img");
             bigImg.src = zoomedTake.url;
-            bigImg.style.cssText = "width:100%;max-height:360px;object-fit:contain;border-radius:6px;cursor:zoom-out;border:1px solid #2e3240;";
+            bigImg.style.cssText = "width:100%;max-height:540px;object-fit:contain;border-radius:6px;cursor:zoom-out;border:1px solid #2e3240;";
             bigImg.title = "Click to return to grid";
             bigImg.onclick = () => { zoomedTake = null; renderStage(); };
 
             const zBtns = document.createElement("div");
-            zBtns.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;";
+            zBtns.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;";
             const backBtn = document.createElement("button");
             backBtn.type = "button";
             backBtn.className = "cs-btn-dark";
+            backBtn.style.padding = "8px";
             backBtn.textContent = "← ALL TAKES";
             backBtn.onclick = () => { zoomedTake = null; renderStage(); };
             const dlOne = document.createElement("button");
             dlOne.type = "button";
             dlOne.className = "cs-btn-dark";
+            dlOne.style.padding = "8px";
             dlOne.textContent = "DOWNLOAD";
             dlOne.onclick = () => downloadFile(zoomedTake.url, zoomedTake.filename);
             zBtns.append(backBtn, dlOne);
@@ -1178,12 +1324,14 @@ app.registerExtension({
             return;
           }
 
+          stage.style.display = "grid";
+          stage.style.gridTemplateColumns = takes.length === 1 ? "1fr" : "repeat(2, 1fr)";
           takes.forEach((t) => {
             const card = document.createElement("div");
-            card.style.cssText = "position:relative;cursor:zoom-in;";
+            card.style.cssText = "position:relative;cursor:zoom-in;width:100%;";
             const img = document.createElement("img");
             img.src = t.url;
-            img.style.cssText = "width:136px;height:136px;object-fit:cover;border-radius:6px;border:1px solid #2e3240;display:block;";
+            img.style.cssText = `width:100%;height:${takes.length === 1 ? "480px" : "260px"};object-fit:contain;background:#07080b;border-radius:6px;border:1px solid #2e3240;display:block;`;
             img.title = "Click to zoom";
             img.onclick = () => { zoomedTake = t; renderStage(); };
             const dlBtn = document.createElement("button");
@@ -1191,7 +1339,7 @@ app.registerExtension({
             dlBtn.textContent = "↓";
             dlBtn.title = `Download ${t.filename}`;
             dlBtn.style.cssText =
-              "position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:4px;border:1px solid rgba(255,255,255,0.25);background:rgba(9,9,11,0.82);color:#fff;cursor:pointer;font-size:11px;line-height:1;padding:0;";
+              "position:absolute;right:8px;bottom:8px;width:26px;height:26px;border-radius:5px;border:1px solid rgba(255,255,255,0.25);background:rgba(9,9,11,0.85);color:#fff;cursor:pointer;font-size:13px;line-height:1;padding:0;";
             dlBtn.onclick = (e) => { e.stopPropagation(); downloadFile(t.url, t.filename); };
             card.append(img, dlBtn);
             stage.appendChild(card);
@@ -1216,6 +1364,7 @@ app.registerExtension({
         root.append(head, stage, foot);
 
         this._csUpdateResults = (imgs) => {
+          this.imgs = null;
           if (!imgs.length) return;
           imgs.forEach((info) => {
             const url = api.apiURL(
@@ -1230,14 +1379,21 @@ app.registerExtension({
         };
 
         this.addDOMWidget("results_panel", "div", root, { serialize: false });
-        this.size = [Math.max(this.size[0], 340), Math.max(this.size[1], 400)];
+        this.size = [Math.max(this.size[0], 680), Math.max(this.size[1], 720)];
         return res;
+      };
+
+      const onDrawBackground = nodeType.prototype.onDrawBackground;
+      nodeType.prototype.onDrawBackground = function () {
+        this.imgs = null;
+        return onDrawBackground?.apply(this, arguments);
       };
 
       const onExecuted = nodeType.prototype.onExecuted;
       nodeType.prototype.onExecuted = function (message) {
         onExecuted?.apply(this, arguments);
-        this._csUpdateResults?.(message?.images || []);
+        this.imgs = null;
+        this._csUpdateResults?.(message?.cs_images || message?.images || []);
       };
     }
   },

@@ -1,6 +1,6 @@
 {
   "last_node_id": 9,
-  "last_link_id": 15,
+  "last_link_id": 17,
   "nodes": [
     {
       "id": 1,
@@ -26,13 +26,14 @@
         { "name": "similarity_weight", "type": "FLOAT", "links": [], "slot_index": 4 },
         { "name": "batch_size", "type": "INT", "links": [5], "slot_index": 5 },
         { "name": "primary_face_ref", "type": "IMAGE", "links": [], "slot_index": 6 },
-        { "name": "ref_batch", "type": "IMAGE", "links": [], "slot_index": 7 },
+        { "name": "ref_batch", "type": "IMAGE", "links": [16], "slot_index": 7 },
         { "name": "ref_count", "type": "INT", "links": [], "slot_index": 8 },
         { "name": "face_config_json", "type": "STRING", "links": [6], "slot_index": 9 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
       "widgets_values": [
         "my_character",
+        "Z-Image Turbo (Local)",
         "1:1 Square (1024x1024)",
         70,
         1,
@@ -52,7 +53,7 @@
       "id": 9,
       "type": "CharacterStudioGallery",
       "pos": [760, 80],
-      "size": [380, 560],
+      "size": [680, 720],
       "flags": {},
       "order": 7,
       "mode": 0,
@@ -72,7 +73,7 @@
     {
       "id": 2,
       "type": "UNETLoader",
-      "pos": [40, 700],
+      "pos": [40, 840],
       "size": [270, 82],
       "flags": {},
       "order": 1,
@@ -87,7 +88,7 @@
     {
       "id": 3,
       "type": "ModelSamplingAuraFlow",
-      "pos": [40, 810],
+      "pos": [40, 950],
       "size": [270, 58],
       "flags": {},
       "order": 2,
@@ -104,7 +105,7 @@
     {
       "id": 4,
       "type": "CLIPLoader",
-      "pos": [340, 700],
+      "pos": [340, 840],
       "size": [270, 106],
       "flags": {},
       "order": 3,
@@ -119,14 +120,14 @@
     {
       "id": 5,
       "type": "VAELoader",
-      "pos": [340, 830],
+      "pos": [340, 970],
       "size": [270, 58],
       "flags": {},
       "order": 4,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "VAE", "type": "VAE", "links": [10], "slot_index": 0 }
+        { "name": "VAE", "type": "VAE", "links": [10, 17], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "VAELoader" },
       "widgets_values": [""]
@@ -134,8 +135,8 @@
     {
       "id": 6,
       "type": "CharacterStudioConditioning",
-      "pos": [640, 700],
-      "size": [290, 220],
+      "pos": [640, 840],
+      "size": [300, 240],
       "flags": {},
       "order": 5,
       "mode": 0,
@@ -146,8 +147,9 @@
         { "name": "width", "type": "INT", "link": 3 },
         { "name": "height", "type": "INT", "link": 4 },
         { "name": "batch_size", "type": "INT", "link": 5 },
-        { "name": "vae", "type": "VAE", "link": null },
-        { "name": "ref_image", "type": "IMAGE", "link": null }
+        { "name": "vae", "type": "VAE", "link": 17 },
+        { "name": "ref_image", "type": "IMAGE", "link": null },
+        { "name": "ref_batch", "type": "IMAGE", "link": 16 }
       ],
       "outputs": [
         { "name": "positive", "type": "CONDITIONING", "links": [11], "slot_index": 0 },
@@ -160,7 +162,7 @@
     {
       "id": 7,
       "type": "KSampler",
-      "pos": [960, 700],
+      "pos": [970, 840],
       "size": [290, 262],
       "flags": {},
       "order": 6,
@@ -180,7 +182,7 @@
     {
       "id": 8,
       "type": "VAEDecode",
-      "pos": [960, 990],
+      "pos": [1290, 840],
       "size": [210, 46],
       "flags": {},
       "order": 7,
@@ -210,18 +212,20 @@
     [12, 6, 1, 7, 2, "CONDITIONING"],
     [13, 6, 2, 7, 3, "LATENT"],
     [14, 7, 0, 8, 0, "LATENT"],
-    [15, 8, 0, 9, 0, "IMAGE"]
+    [15, 8, 0, 9, 0, "IMAGE"],
+    [16, 1, 7, 6, 8, "IMAGE"],
+    [17, 5, 0, 6, 6, "VAE"]
   ],
   "groups": [
     {
       "title": "Face Builder & 01 RESULTS Gallery",
-      "bounding": [20, 20, 1140, 640],
+      "bounding": [20, 20, 1450, 800],
       "color": "#3f4b8c",
       "font_size": 18
     },
     {
-      "title": "Model & Sampler Backend (pick your UNET, CLIP & VAE — auto-uses Face Builder Frame & Generations)",
-      "bounding": [20, 660, 1250, 400],
+      "title": "Model & Sampler Backend (pick your UNET, CLIP & VAE — auto-synced by Face Builder model selector)",
+      "bounding": [20, 800, 1500, 330],
       "color": "#2f4f4f",
       "font_size": 18
     }

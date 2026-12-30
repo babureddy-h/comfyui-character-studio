@@ -24,6 +24,14 @@ ATTRIBUTE_TAGS = [
     "Custom",
 ]
 
+MODEL_PRESETS = [
+    "Z-Image Turbo (Local)",
+    "Krea 2 Raw (Local)",
+    "MiniMax H3",
+    "FLUX.1 Kontext",
+    "Qwen-Image-Edit",
+]
+
 ASPECT_RATIOS = {
     "1:1 Square (1024x1024)": (1024, 1024),
     "4:5 Social (896x1120)": (896, 1120),
@@ -49,7 +57,8 @@ class CharacterStudioFaceBuilder:
         return {
             "required": {
                 "character_name": ("STRING", {"default": "my_character"}),
-                "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "3:4 Portrait (896x1152)"}),
+                "model_preset": (MODEL_PRESETS, {"default": "Z-Image Turbo (Local)"}),
+                "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "1:1 Square (1024x1024)"}),
                 "similarity": ("INT", {"default": 85, "min": 10, "max": 100, "step": 5}),
                 "num_generations": ("INT", {"default": 1, "min": 1, "max": 8, "step": 1}),
                 "ref1_tag": (ATTRIBUTE_TAGS, {"default": "Face"}),
@@ -118,6 +127,7 @@ class CharacterStudioFaceBuilder:
     def build_face(
         self,
         character_name,
+        model_preset,
         aspect_ratio,
         similarity,
         num_generations,
@@ -208,7 +218,8 @@ class CharacterStudioFaceBuilder:
                 for t in slot_tags:
                     active_refs.append({"slot": idx, "tag": t})
                 joined = " and ".join(t.lower() for t in slot_tags)
-                directives.append(f"take the exact {joined} from Image {idx}")
+                ref_token = f"<Picture {idx}>" if model_preset == "MiniMax H3" else f"Image {idx}"
+                directives.append(f"take the exact {joined} from {ref_token}")
 
             if isinstance(img, torch.Tensor):
                 batch_tensors.append(_resize_tensor(img[:1], 1024, 1024, "center_crop"))
