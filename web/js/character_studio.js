@@ -32,7 +32,7 @@ const FRAME_PRESETS = [
 
 const MODEL_PRESETS = {
   "Qwen-Image 2.1 (Local)": {
-    unet: "qwen_image_2.1_turbo_int8_convrot.safetensors",
+    unet: "qwen-image-2.1-turbo-Q8_0.gguf",
     clip: "qwen3vl_8b_int8_convrot.safetensors",
     clipType: "qwen_image",
     vae: "qwen_image_2.1_vae_bf16.safetensors",
@@ -197,7 +197,7 @@ function applyModelPresetToGraph(presetName) {
   const nodes = app.graph?._nodes || app.graph?.nodes;
   if (!cfg || !nodes) return;
   for (const n of nodes) {
-    if (n.type === "UNETLoader" && cfg.unet) {
+    if ((n.type === "UNETLoader" || n.type === "UnetLoaderGGUF") && cfg.unet) {
       setWidgetValue(n, "unet_name", cfg.unet, { matchOptions: true });
     } else if (n.type === "CLIPLoader") {
       if (cfg.clip) setWidgetValue(n, "clip_name", cfg.clip, { matchOptions: true });
