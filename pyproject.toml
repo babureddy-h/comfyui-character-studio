@@ -12,6 +12,6 @@ Repository = "https://github.com/babureddy-h/comfyui-character-studio"
 Issues = "https://github.com/babureddy-h/comfyui-character-studio/issues"
 
 [tool.comfy]
-PublisherId = "babureddy-h"
+PublisherId = "babureddy"
 DisplayName = "ComfyUI Character Studio"
 Icon = ""
