@@ -1706,20 +1706,35 @@ app.registerExtension({
           const useW = findWidget(this, "use_shape_ref");
           const nameW = findWidget(this, "shape_ref_filename");
           if (useW) useW.value = useShape;
+
+          // Sync Qwen-Image 2.1 ControlNet Union strength cleanly with SHAPE REF checkbox
+          if (app.graph?._nodes) {
+            app.graph._nodes.forEach((n) => {
+              if (n.type === "QwenImageDiffsynthControlnet") {
+                setWidgetValue(n, "strength", useShape ? 0.78 : 0.0);
+                setWidgetValue(n, "end_percent", useShape ? 0.90 : 0.0);
+              }
+            });
+          }
+
           if (useShape && hm08View) {
             const origTxt = runBtn.textContent;
             runBtn.disabled = true;
-            runBtn.textContent = "SYNCING 3D…";
+            runBtn.textContent = "SYNCING DEPTH…";
             try {
               const isMan = (findWidget(this, "gender")?.value || "WOMAN") === "MAN";
               const getVal = (k) => String(findWidget(this, k)?.value || "Auto");
               const getSlider = (k) => (typeof bodySliders[k] === "number" ? bodySliders[k] : 100);
-              const blob = await hm08View.renderShapeRefBlob(getVal, isMan, getSlider, () =>
-                requestAnimationFrame(renderWireAndLines)
+              const blob = await hm08View.renderShapeRefBlob(
+                getVal,
+                isMan,
+                getSlider,
+                () => requestAnimationFrame(renderWireAndLines),
+                "depth"
               );
               if (blob) {
                 const fd = new FormData();
-                fd.append("image", blob, "cs_body_shape_ref.png");
+                fd.append("image", blob, "cs_body_depth_ref.png");
                 fd.append("overwrite", "true");
                 const resp = await api.fetchApi("/upload/image", { method: "POST", body: fd });
                 if (resp.ok) {
@@ -1728,7 +1743,7 @@ app.registerExtension({
                 }
               }
             } catch (e) {
-              console.warn("[CharacterStudio] Shape ref upload failed:", e);
+              console.warn("[CharacterStudio] Depth map upload failed:", e);
             } finally {
               runBtn.textContent = origTxt;
               runBtn.disabled = false;

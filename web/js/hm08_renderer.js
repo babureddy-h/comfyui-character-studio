@@ -511,22 +511,33 @@ export class HM08Viewport {
       uniform float uFov;
       varying vec3 vNormal;
       varying float vHeight;
+      varying float vViewZ;
       void main() {
         vec4 p = uRot * vec4(aPos.x, aPos.y - uCenterY, aPos.z, 1.0);
         float k = uFov / (uFov - p.z);
         gl_Position = vec4(p.x * uScale.x * k, p.y * uScale.y * k, -p.z * 0.8, 1.0);
         vNormal = (uRot * vec4(aNorm, 0.0)).xyz;
         vHeight = clamp(aPos.y, 0.0, 1.0);
+        vViewZ = p.z;
       }
     `;
 
-    // Studio-lit realistic human skin shader (uClay=1 switches to neutral clay for <image2> shape ref)
+    // Studio-lit human skin shader: uClay=0 skin, uClay=1 clay shape ref, uClay=2 ControlNet depth map
     const fsSkin = `
       precision mediump float;
       uniform float uClay;
+      uniform float uZMin;
+      uniform float uZMax;
       varying vec3 vNormal;
       varying float vHeight;
+      varying float vViewZ;
       void main() {
+        if (uClay > 1.5) {
+          float d = clamp((vViewZ - uZMin) / max(0.001, uZMax - uZMin), 0.0, 1.0);
+          float v = 0.25 + d * 0.75;
+          gl_FragColor = vec4(v, v, v, 1.0);
+          return;
+        }
         vec3 N = normalize(vNormal);
         if (!gl_FrontFacing) N = -N;
         vec3 V = vec3(0.0, 0.0, 1.0);
@@ -730,31 +741,35 @@ export class HM08Viewport {
   }
 
   /**
-   * Render a clean neutral matte-clay front-facing (0 deg) snapshot of the
-   * current morphed 3D human body as a PNG Blob for Qwen-Image 2.1 <image2>.
-   * Reuses the existing WebGL context (zero extra GPU contexts).
+   * Render a clean front-facing (0 deg) snapshot of the current morphed 3D
+   * human body as a PNG Blob. mode="depth" outputs a textbook ControlNet Depth
+   * map (white near, grey body, black bg); mode="clay" outputs a neutral grey clay ref.
    */
-  renderShapeRefBlob(getVal, isMan, getSlider, restoreFn) {
+  renderShapeRefBlob(getVal, isMan, getSlider, restoreFn, mode = "depth") {
     if (!this.gl || !this.progSkin || !this.data || !this.morphed || !this.normals) {
       return Promise.resolve(null);
     }
     const { weights, hScale, excess } = computeMorphWeights(getVal, isMan, getSlider);
     const key = `${isMan ? "M" : "F"}|${JSON.stringify(weights)}|${JSON.stringify(excess)}`;
-    if (key !== this.lastKey) {
+    if (key !== this.lastKey || !this._bounds) {
       this.lastKey = key;
       buildMorphedVerts(this.data, isMan, weights, this.morphed, excess);
       computeSmoothNormals(this.morphed, this.data.tris, this.data.nt, this.data.nv, this.normals);
       let maxAbsX = 0.25, maxAbsZ = 0.16, minY = 0.0, maxY = isMan ? this.data.maleH : this.data.femaleH;
+      let minZ = 1e9, maxZ = -1e9;
       for (let i = 0; i < this.data.nv; i++) {
         const ax = Math.abs(this.morphed[i * 3]);
         const py = this.morphed[i * 3 + 1];
-        const az = Math.abs(this.morphed[i * 3 + 2]);
+        const pz = this.morphed[i * 3 + 2];
+        const az = Math.abs(pz);
         if (ax > maxAbsX) maxAbsX = ax;
         if (az > maxAbsZ) maxAbsZ = az;
         if (i === 0 || py < minY) minY = py;
         if (i === 0 || py > maxY) maxY = py;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
       }
-      this._bounds = { maxAbsX, maxAbsZ, minY, maxY };
+      this._bounds = { maxAbsX, maxAbsZ, minY, maxY, minZ, maxZ };
       this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboPos);
       this.gl.bufferData(this.gl.ARRAY_BUFFER, this.morphed, this.gl.DYNAMIC_DRAW);
       this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.vboNorm);
@@ -767,7 +782,7 @@ export class HM08Viewport {
     this.canvas.width = rw;
     this.canvas.height = rh;
 
-    const b = this._bounds || { maxAbsX: 0.25, maxAbsZ: 0.16, minY: 0.0, maxY: isMan ? this.data.maleH : this.data.femaleH };
+    const b = this._bounds;
     const meshH = Math.max(0.5, b.maxY - b.minY);
     const centerY = (b.minY + b.maxY) * 0.5;
     const maxHoriz = Math.max(b.maxAbsX, b.maxAbsZ);
@@ -779,9 +794,11 @@ export class HM08Viewport {
     const fitX = fitY / aspect;
     const uRot = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
+    const isDepth = mode === "depth";
     const gl = this.gl;
     gl.viewport(0, 0, rw, rh);
-    gl.clearColor(0.85, 0.86, 0.88, 1.0);
+    if (isDepth) gl.clearColor(0.0, 0.0, 0.0, 1.0);
+    else gl.clearColor(0.85, 0.86, 0.88, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -799,7 +816,9 @@ export class HM08Viewport {
     gl.uniform2f(gl.getUniformLocation(this.progSkin, "uScale"), fitX, fitY);
     gl.uniform1f(gl.getUniformLocation(this.progSkin, "uCenterY"), centerY);
     gl.uniform1f(gl.getUniformLocation(this.progSkin, "uFov"), fov);
-    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uClay"), 1.0);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uClay"), isDepth ? 2.0 : 1.0);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uZMin"), b.minZ ?? -0.10);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uZMax"), b.maxZ ?? 0.14);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
     gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
     gl.finish();

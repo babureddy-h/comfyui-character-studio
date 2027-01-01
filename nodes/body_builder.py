@@ -102,7 +102,7 @@ class CharacterStudioBodyBuilder:
             },
         }
 
-    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "INT", "IMAGE", "INT", "STRING")
+    RETURN_TYPES = ("STRING", "STRING", "INT", "INT", "INT", "IMAGE", "INT", "STRING", "IMAGE")
     RETURN_NAMES = (
         "body_prompt",
         "negative_prompt",
@@ -112,6 +112,7 @@ class CharacterStudioBodyBuilder:
         "face_ref_out",
         "ref_count",
         "body_config_json",
+        "depth_map",
     )
     FUNCTION = "build_body"
     CATEGORY = "Character Studio"
@@ -190,18 +191,14 @@ class CharacterStudioBodyBuilder:
         loaded_shape = self._load_input_image(shape_ref_filename) if (use_shape_ref and shape_ref_filename) else None
 
         has_face = loaded_face is not None
-        has_shape_ref = has_face and loaded_shape is not None
-        if has_shape_ref:
-            # Pack [face, 3D_shape_ref] into one uniform [2, 1024, 768, 3] batch
-            f_pad = self._fit_canvas(loaded_face, 768, 1024, pad_val=0.86)
-            s_pad = self._fit_canvas(loaded_shape, 768, 1024, pad_val=0.85)
-            loaded_face = torch.cat([f_pad, s_pad], dim=0)
-            ref_count = 2
-        elif has_face:
+        has_shape_ref = bool(use_shape_ref and loaded_shape is not None)
+        if has_face:
             ref_count = 1
         else:
             ref_count = 0
             loaded_face = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
+
+        depth_map = loaded_shape if has_shape_ref else torch.zeros((1, 64, 64, 3), dtype=torch.float32)
 
         subject_word = "woman" if gender == "WOMAN" else "man"
         chest_label = "bust" if gender == "WOMAN" else "chest"
@@ -331,12 +328,9 @@ class CharacterStudioBodyBuilder:
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
             if has_shape_ref:
-                shape_tok = "<image2>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 2>" if model_preset == "MiniMax H3" else "Image 2")
                 parts.append(
-                    f"IMPORTANT 3D body shape reference: match the EXACT outer silhouette, volume, torso width, waist, hips, stomach, {chest_label} size and projection, "
-                    f"glutes, thighs, arms, and calves of the 3D human figure shown in {shape_tok}, "
-                    f"rendered strictly as a real living photograph with natural human skin, hair from {ref_token}, and the requested outfit "
-                    f"(do NOT copy the grey clay mannequin material or bald head of {shape_tok})"
+                    f"follow the exact body silhouette, stance, and proportions of the ControlNet depth guide, "
+                    f"keeping the full loose hairstyle and exact face from {ref_token}, natural realistic skin, and the requested outfit"
                 )
             if extreme_clauses:
                 parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
@@ -406,4 +400,5 @@ class CharacterStudioBodyBuilder:
             loaded_face,
             ref_count,
             json.dumps(config, indent=2),
+            depth_map,
         )

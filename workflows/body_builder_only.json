@@ -1,6 +1,6 @@
 {
-  "last_node_id": 9,
-  "last_link_id": 18,
+  "last_node_id": 11,
+  "last_link_id": 23,
   "nodes": [
     {
       "id": 1,
@@ -22,7 +22,8 @@
         { "name": "batch_size", "type": "INT", "links": [5], "slot_index": 4 },
         { "name": "face_ref_out", "type": "IMAGE", "links": [16], "slot_index": 5 },
         { "name": "ref_count", "type": "INT", "links": [18], "slot_index": 6 },
-        { "name": "body_config_json", "type": "STRING", "links": [6], "slot_index": 7 }
+        { "name": "body_config_json", "type": "STRING", "links": [6], "slot_index": 7 },
+        { "name": "depth_map", "type": "IMAGE", "links": [22], "slot_index": 8 }
       ],
       "properties": { "Node name for S&R": "CharacterStudioBodyBuilder" },
       "widgets_values": [
@@ -110,7 +111,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "VAE", "type": "VAE", "links": [10, 17], "slot_index": 0 }
+        { "name": "VAE", "type": "VAE", "links": [10, 17, 21], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "VAELoader" },
       "widgets_values": ["qwen_image_2.1_vae_bf16.safetensors"]
@@ -152,7 +153,7 @@
       "order": 5,
       "mode": 0,
       "inputs": [
-        { "name": "model", "type": "MODEL", "link": 8 },
+        { "name": "model", "type": "MODEL", "link": 23 },
         { "name": "positive", "type": "CONDITIONING", "link": 11 },
         { "name": "negative", "type": "CONDITIONING", "link": 12 },
         { "name": "latent_image", "type": "LATENT", "link": 13 }
@@ -180,6 +181,42 @@
       ],
       "properties": { "Node name for S&R": "VAEDecodeTiled" },
       "widgets_values": [512, 64, 64, 8]
+    },
+    {
+      "id": 10,
+      "type": "ModelPatchLoader",
+      "pos": [40, 960],
+      "size": [290, 58],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        { "name": "MODEL_PATCH", "type": "MODEL_PATCH", "links": [20], "slot_index": 0 }
+      ],
+      "properties": { "Node name for S&R": "ModelPatchLoader" },
+      "widgets_values": ["Qwen-Image-2.1-Fun-Controlnet-Union.safetensors"]
+    },
+    {
+      "id": 11,
+      "type": "QwenImageDiffsynthControlnet",
+      "pos": [40, 1050],
+      "size": [290, 178],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        { "name": "model", "type": "MODEL", "link": 8 },
+        { "name": "model_patch", "type": "MODEL_PATCH", "link": 20 },
+        { "name": "vae", "type": "VAE", "link": 21 },
+        { "name": "image", "type": "IMAGE", "link": 22 },
+        { "name": "mask", "type": "MASK", "link": null }
+      ],
+      "outputs": [
+        { "name": "MODEL", "type": "MODEL", "links": [23], "slot_index": 0 }
+      ],
+      "properties": { "Node name for S&R": "QwenImageDiffsynthControlnet" },
+      "widgets_values": [0.78, 0.0, 0.90]
     }
   ],
   "links": [
@@ -199,7 +236,11 @@
     [15, 8, 0, 9, 0, "IMAGE"],
     [16, 1, 5, 6, 8, "IMAGE"],
     [17, 5, 0, 6, 6, "VAE"],
-    [18, 1, 6, 6, 9, "INT"]
+    [18, 1, 6, 6, 9, "INT"],
+    [20, 10, 0, 11, 1, "MODEL_PATCH"],
+    [21, 5, 0, 11, 2, "VAE"],
+    [22, 1, 8, 11, 3, "IMAGE"],
+    [23, 11, 0, 7, 0, "MODEL"]
   ],
   "groups": [
     {
@@ -209,8 +250,8 @@
       "font_size": 18
     },
     {
-      "title": "Qwen-Image 2.1 Turbo Backend (auto-synced by Body Builder model selector)",
-      "bounding": [20, 800, 1600, 330],
+      "title": "Qwen-Image 2.1 Turbo + Fun ControlNet Union (Depth)",
+      "bounding": [20, 800, 1600, 460],
       "color": "#2f4f4f",
       "font_size": 18
     }
