@@ -509,9 +509,11 @@ export class HM08Viewport {
       uniform vec2 uScale;
       uniform float uCenterY;
       uniform float uFov;
+      uniform float uHeadFadeY;
       varying vec3 vNormal;
       varying float vHeight;
       varying float vViewZ;
+      varying float vHeadMask;
       void main() {
         vec4 p = uRot * vec4(aPos.x, aPos.y - uCenterY, aPos.z, 1.0);
         float k = uFov / (uFov - p.z);
@@ -519,6 +521,7 @@ export class HM08Viewport {
         vNormal = (uRot * vec4(aNorm, 0.0)).xyz;
         vHeight = clamp(aPos.y, 0.0, 1.0);
         vViewZ = p.z;
+        vHeadMask = 1.0 - smoothstep(uHeadFadeY - 0.025, uHeadFadeY + 0.015, aPos.y);
       }
     `;
 
@@ -531,10 +534,13 @@ export class HM08Viewport {
       varying vec3 vNormal;
       varying float vHeight;
       varying float vViewZ;
+      varying float vHeadMask;
       void main() {
         if (uClay > 1.5) {
+          // Fade out MakeHuman's generic bald head above the neck so <image1>
+          // has uncontested control over exact face shape, jaw, eyes, nose, lips & hair!
           float d = clamp((vViewZ - uZMin) / max(0.001, uZMax - uZMin), 0.0, 1.0);
-          float v = 0.25 + d * 0.75;
+          float v = (0.25 + d * 0.75) * vHeadMask;
           gl_FragColor = vec4(v, v, v, 1.0);
           return;
         }
@@ -819,6 +825,7 @@ export class HM08Viewport {
     gl.uniform1f(gl.getUniformLocation(this.progSkin, "uClay"), isDepth ? 2.0 : 1.0);
     gl.uniform1f(gl.getUniformLocation(this.progSkin, "uZMin"), b.minZ ?? -0.10);
     gl.uniform1f(gl.getUniformLocation(this.progSkin, "uZMax"), b.maxZ ?? 0.14);
+    gl.uniform1f(gl.getUniformLocation(this.progSkin, "uHeadFadeY"), b.minY + meshH * 0.855);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.iboTris);
     gl.drawElements(gl.TRIANGLES, this.data.nt * 3, gl.UNSIGNED_SHORT, 0);
     gl.finish();
