@@ -1711,9 +1711,9 @@ app.registerExtension({
           if (app.graph?._nodes) {
             app.graph._nodes.forEach((n) => {
               if (n.type === "QwenImageDiffsynthControlnet") {
-                setWidgetValue(n, "strength", useShape ? 0.55 : 0.0);
-                setWidgetValue(n, "start_percent", useShape ? 0.12 : 0.0);
-                setWidgetValue(n, "end_percent", useShape ? 0.55 : 0.0);
+                setWidgetValue(n, "strength", useShape ? 0.65 : 0.0);
+                setWidgetValue(n, "start_percent", 0.0);
+                setWidgetValue(n, "end_percent", useShape ? 0.60 : 0.0);
               }
             });
           }

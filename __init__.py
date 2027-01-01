@@ -7,6 +7,7 @@ from .nodes.gallery import CharacterStudioGallery
 from .nodes.ref_router import CharacterStudioRefRouter
 from .nodes.conditioning import CharacterStudioConditioning
 from .nodes.upscaler import CharacterStudioUpscaler
+from .nodes.face_refiner import CharacterStudioFaceRefiner
 
 NODE_CLASS_MAPPINGS = {
     "CharacterStudioFaceBuilder": CharacterStudioFaceBuilder,
@@ -16,6 +17,7 @@ NODE_CLASS_MAPPINGS = {
     "CharacterStudioRefRouter": CharacterStudioRefRouter,
     "CharacterStudioConditioning": CharacterStudioConditioning,
     "CharacterStudioUpscaler": CharacterStudioUpscaler,
+    "CharacterStudioFaceRefiner": CharacterStudioFaceRefiner,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -26,6 +28,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CharacterStudioRefRouter": "Character Studio — Reference Tensor Router",
     "CharacterStudioConditioning": "Character Studio — Conditioning & Latent",
     "CharacterStudioUpscaler": "Character Studio — Upscaler (2K / 4K / 8K)",
+    "CharacterStudioFaceRefiner": "Character Studio — Face Refiner (Pass 2)",
 }
 
 WEB_DIRECTORY = "./web"
