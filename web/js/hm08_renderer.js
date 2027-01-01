@@ -323,11 +323,17 @@ function buildMorphedVerts(data, isMan, weights, outBuf, excess = null) {
     // Clamp linear MakeHuman morphs to their clean anatomical envelope
     const safeW = name === "bust_inc" ? Math.min(w, 1.75) : (name === "stomach_soft" ? Math.min(w, 1.45) : Math.min(w, 2.3));
     const { count, idxs, deltas } = m;
+    const isBustInc = name === "bust_inc";
     for (let i = 0; i < count; i++) {
       const vi = idxs[i] * 3;
       const di = i * 3;
       outBuf[vi] += deltas[di] * safeW;
-      outBuf[vi + 1] += deltas[di + 1] * safeW;
+      // MakeHuman's breast-volume-inc bakes in heavy downward sag (dy ≈ -1.15*dz),
+      // dragging high sliders far down toward the waist. Dampen downward Y-droop
+      // so larger busts stay naturally lifted on the pectoral line.
+      const dyRaw = deltas[di + 1];
+      const dy = isBustInc && dyRaw < 0 ? dyRaw * 0.18 : dyRaw;
+      outBuf[vi + 1] += dy * safeW;
       outBuf[vi + 2] += deltas[di + 2] * safeW;
     }
   }
@@ -370,7 +376,7 @@ function buildMorphedVerts(data, isMan, weights, outBuf, excess = null) {
       z += stomach * 0.09 * wSt * Math.min(1.0, z / 0.05);
     }
     if (bust > 0 && inTorso && z > 0.01) {
-      const wBu = gauss(yn, 0.725, 0.055) * gauss(Math.abs(x), 0.055, 0.045);
+      const wBu = gauss(yn, 0.735, 0.052) * gauss(Math.abs(x), 0.055, 0.045);
       z += bust * 0.075 * wBu;
     }
     outBuf[k] = x;
