@@ -43,6 +43,48 @@ const MODEL_PRESETS = {
     scheduler: "simple",
     latentChannels: "64 (Qwen-Image 2.1)",
     latentMode: "qwen_image21 (Vision Blend - New Face)",
+    bodyLatentMode: "qwen_image21 (Identity Lock - Ref Latent)",
+    useControlNet: true,
+    controlNetStrength: 0.65,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.60,
+    faceRefinerEnabled: true,
+  },
+  "MiniMax H3 Q5 (Local)": {
+    unet: "MiniMax-H3-Image-Pruned-Q5_K_M.gguf",
+    clip: "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+    clipType: "minimax",
+    vae: "minimax_h3_image_vae_fp16.safetensors",
+    steps: 6,
+    cfg: 1.0,
+    sampler: "euler",
+    scheduler: "simple",
+    latentChannels: "24 (MiniMax H3 Image)",
+    latentMode: "minimax_h3 (Image / Multi-Ref)",
+    bodyLatentMode: "minimax_h3 (Image / Multi-Ref)",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
+  },
+  "MiniMax H3 Q2_K (Local)": {
+    unet: "MiniMax-H3-Image-Pruned-Q2_K.gguf",
+    clip: "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+    clipType: "minimax",
+    vae: "minimax_h3_image_vae_fp16.safetensors",
+    steps: 6,
+    cfg: 1.0,
+    sampler: "euler",
+    scheduler: "simple",
+    latentChannels: "24 (MiniMax H3 Image)",
+    latentMode: "minimax_h3 (Image / Multi-Ref)",
+    bodyLatentMode: "minimax_h3 (Image / Multi-Ref)",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
   "Z-Image Turbo (Local)": {
     unet: "z_image_turbo_bf16.safetensors",
@@ -55,6 +97,12 @@ const MODEL_PRESETS = {
     scheduler: "simple",
     latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "empty_latent",
+    bodyLatentMode: "empty_latent",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
   "Krea 2 Raw (Local)": {
     unet: "krea2_raw_fp8_scaled.safetensors",
@@ -67,18 +115,30 @@ const MODEL_PRESETS = {
     scheduler: "simple",
     latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "empty_latent",
+    bodyLatentMode: "empty_latent",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
   "MiniMax H3": {
-    unet: null,
-    clip: null,
+    unet: "MiniMax-H3-Image-Pruned-Q5_K_M.gguf",
+    clip: "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
     clipType: "minimax",
-    vae: null,
-    steps: 20,
-    cfg: 3.5,
+    vae: "minimax_h3_image_vae_fp16.safetensors",
+    steps: 6,
+    cfg: 1.0,
     sampler: "euler",
     scheduler: "simple",
-    latentChannels: "16 (SD3 / Flux / Z-Image)",
-    latentMode: "reference_latents (Edit Models)",
+    latentChannels: "24 (MiniMax H3 Image)",
+    latentMode: "minimax_h3 (Image / Multi-Ref)",
+    bodyLatentMode: "minimax_h3 (Image / Multi-Ref)",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
   "FLUX.1 Kontext": {
     unet: null,
@@ -91,6 +151,12 @@ const MODEL_PRESETS = {
     scheduler: "simple",
     latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "reference_latents (Edit Models)",
+    bodyLatentMode: "reference_latents (Edit Models)",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
   "Qwen-Image-Edit": {
     unet: null,
@@ -103,6 +169,12 @@ const MODEL_PRESETS = {
     scheduler: "simple",
     latentChannels: "16 (SD3 / Flux / Z-Image)",
     latentMode: "reference_latents (Edit Models)",
+    bodyLatentMode: "reference_latents (Edit Models)",
+    useControlNet: false,
+    controlNetStrength: 0.0,
+    controlNetStart: 0.0,
+    controlNetEnd: 0.0,
+    faceRefinerEnabled: false,
   },
 };
 
@@ -193,14 +265,18 @@ function syncClipTypeForGraph(presetName) {
   }
 }
 
-function applyModelPresetToGraph(presetName) {
+function applyModelPresetToGraph(presetName, ownerType = null) {
   const cfg = MODEL_PRESETS[presetName];
   const nodes = app.graph?._nodes || app.graph?.nodes;
   if (!cfg || !nodes) return;
+  const isBodyGraph = ownerType === "CharacterStudioBodyBuilder" || nodes.some((n) => n.type === "CharacterStudioBodyBuilder");
+  const bodyNode = nodes.find((n) => n.type === "CharacterStudioBodyBuilder");
+  const useShape = bodyNode ? Boolean(findWidget(bodyNode, "use_shape_ref")?.value ?? true) : false;
+
   for (const n of nodes) {
     if ((n.type === "UNETLoader" || n.type === "UnetLoaderGGUF") && cfg.unet) {
       setWidgetValue(n, "unet_name", cfg.unet, { matchOptions: true });
-    } else if (n.type === "CLIPLoader") {
+    } else if (n.type === "CLIPLoader" || n.type === "CLIPLoaderGGUF") {
       if (cfg.clip) setWidgetValue(n, "clip_name", cfg.clip, { matchOptions: true });
       if (cfg.clipType) setWidgetValue(n, "type", cfg.clipType, { matchOptions: true });
     } else if (n.type === "VAELoader" && cfg.vae) {
@@ -211,8 +287,20 @@ function applyModelPresetToGraph(presetName) {
       setWidgetValue(n, "sampler_name", cfg.sampler, { matchOptions: true });
       setWidgetValue(n, "scheduler", cfg.scheduler, { matchOptions: true });
     } else if (n.type === "CharacterStudioConditioning") {
+      const targetMode = isBodyGraph && cfg.bodyLatentMode ? cfg.bodyLatentMode : cfg.latentMode;
       if (cfg.latentChannels) setWidgetValue(n, "latent_channels", cfg.latentChannels, { matchOptions: true });
-      if (cfg.latentMode) setWidgetValue(n, "latent_mode", cfg.latentMode, { matchOptions: true });
+      if (targetMode) setWidgetValue(n, "latent_mode", targetMode, { matchOptions: true });
+    } else if (n.type === "QwenImageDiffsynthControlnet") {
+      const on = Boolean(cfg.useControlNet && useShape);
+      setWidgetValue(n, "strength", on ? (cfg.controlNetStrength ?? 0.65) : 0.0);
+      setWidgetValue(n, "start_percent", on ? (cfg.controlNetStart ?? 0.0) : 0.0);
+      setWidgetValue(n, "end_percent", on ? (cfg.controlNetEnd ?? 0.60) : 0.0);
+    } else if (n.type === "CharacterStudioFaceRefiner") {
+      if (typeof cfg.faceRefinerEnabled === "boolean") {
+        setWidgetValue(n, "enabled", cfg.faceRefinerEnabled);
+      }
+      if (cfg.steps != null) setWidgetValue(n, "steps", cfg.steps);
+      if (cfg.cfg != null) setWidgetValue(n, "cfg", cfg.cfg);
     }
     n.setDirtyCanvas?.(true, true);
   }
@@ -776,7 +864,7 @@ app.registerExtension({
         if (mw) modelSelect.value = mw.value;
         modelSelect.onchange = () => {
           if (mw) mw.value = modelSelect.value;
-          applyModelPresetToGraph(modelSelect.value);
+          applyModelPresetToGraph(modelSelect.value, "CharacterStudioFaceBuilder");
         };
         const setMode = (nextMode) => {
           mode = nextMode;
@@ -1443,7 +1531,7 @@ app.registerExtension({
         if (mw) modelSelect.value = mw.value;
         modelSelect.onchange = () => {
           if (mw) mw.value = modelSelect.value;
-          applyModelPresetToGraph(modelSelect.value);
+          applyModelPresetToGraph(modelSelect.value, "CharacterStudioBodyBuilder");
         };
 
         topbar.append(nameCol, womanBtn, manBtn, createBtn, editBtn, modelSelect);
@@ -1707,13 +1795,16 @@ app.registerExtension({
           const nameW = findWidget(this, "shape_ref_filename");
           if (useW) useW.value = useShape;
 
-          // Sync Qwen-Image 2.1 ControlNet Union strength cleanly with SHAPE REF checkbox
+          // Sync Qwen-Image 2.1 ControlNet Union strength cleanly with SHAPE REF & active model preset
+          const curPreset = findWidget(this, "model_preset")?.value || modelSelect.value;
+          const pCfg = MODEL_PRESETS[curPreset];
           if (app.graph?._nodes) {
             app.graph._nodes.forEach((n) => {
               if (n.type === "QwenImageDiffsynthControlnet") {
-                setWidgetValue(n, "strength", useShape ? 0.65 : 0.0);
-                setWidgetValue(n, "start_percent", 0.0);
-                setWidgetValue(n, "end_percent", useShape ? 0.60 : 0.0);
+                const on = Boolean(pCfg?.useControlNet && useShape);
+                setWidgetValue(n, "strength", on ? (pCfg.controlNetStrength ?? 0.65) : 0.0);
+                setWidgetValue(n, "start_percent", on ? (pCfg.controlNetStart ?? 0.0) : 0.0);
+                setWidgetValue(n, "end_percent", on ? (pCfg.controlNetEnd ?? 0.60) : 0.0);
               }
             });
           }

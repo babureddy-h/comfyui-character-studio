@@ -3,6 +3,8 @@ import os
 
 MODEL_PRESETS = [
     "Qwen-Image 2.1 (Local)",
+    "MiniMax H3 Q5 (Local)",
+    "MiniMax H3 Q2_K (Local)",
     "Z-Image Turbo (Local)",
     "Krea 2 Raw (Local)",
     "MiniMax H3",
@@ -282,7 +284,11 @@ class CharacterStudioBodyBuilder:
             elif val and val != "Auto":
                 traits.append(f"{val.lower()} {label}")
 
-        ref_token = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if model_preset == "MiniMax H3" else "Image 1")
+        ref_token = (
+            "<image1>"
+            if model_preset == "Qwen-Image 2.1 (Local)"
+            else ("<Picture 1>" if str(model_preset).startswith("MiniMax H3") else "Image 1")
+        )
         raw_outfit = outfit.strip() if outfit and outfit.strip().lower() != "auto" else ""
         clean_body_notes = body_notes.strip() if body_notes and body_notes.strip().lower() != "auto" else ""
         clean_notes = notes.strip() if notes and notes.strip().lower() != "auto" else ""

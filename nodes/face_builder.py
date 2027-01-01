@@ -26,6 +26,8 @@ ATTRIBUTE_TAGS = [
 
 MODEL_PRESETS = [
     "Qwen-Image 2.1 (Local)",
+    "MiniMax H3 Q5 (Local)",
+    "MiniMax H3 Q2_K (Local)",
     "Z-Image Turbo (Local)",
     "Krea 2 Raw (Local)",
     "MiniMax H3",
@@ -227,7 +229,7 @@ class CharacterStudioFaceBuilder:
                 joined = " and ".join(t.lower() for t in slot_tags)
                 if model_preset == "Qwen-Image 2.1 (Local)":
                     ref_token = f"<image{seq_idx}>"
-                elif model_preset == "MiniMax H3":
+                elif str(model_preset).startswith("MiniMax H3"):
                     ref_token = f"<Picture {seq_idx}>"
                 else:
                     ref_token = f"Image {seq_idx}"
