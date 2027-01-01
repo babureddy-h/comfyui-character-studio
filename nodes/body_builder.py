@@ -321,16 +321,18 @@ class CharacterStudioBodyBuilder:
             ]
             if ref_count > 0:
                 parts.append(
-                    f"use the exact same young {subject_word} from {ref_token}: identical youthful age, soft full cheeks, exact eye shape and color, "
-                    f"eyebrows, nose, full lips, jawline, hairstyle, hair color, and exact smooth skin color and tone of {ref_token}, "
-                    f"with completely uniform matching skin tone from face through neck, chest, arms, torso, and legs — "
-                    f"no tanning, no bronzing, no orange cast, no blotchy freckles, no aging lines, "
+                    f"use the exact same {subject_word} from {ref_token}: preserve {possessive} exact face, identity, youthful age, "
+                    f"eye shape and exact eye color, eyebrows, nose, exact natural freckles or beauty marks if present on {ref_token}, "
+                    f"full lips, soft jawline, exact hair color, hair texture, bangs, parting, and full loose hair length draping freely over {possessive} forehead, neck, and shoulders, "
+                    f"and the exact skin tone, brightness, undertone, and soft matte natural skin texture of {ref_token} uniformly matched from face through neck, chest, arms, torso, and legs — "
+                    f"matte dry skin with zero oiliness, zero gloss, zero sweat sheen, zero tanning, zero bronzing, zero orange cast, "
+                    f"do NOT tie {possessive} hair back or up, do NOT darken or lighten {possessive} hair or skin, do NOT remove {possessive} freckles or unique facial marks, "
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
             if has_shape_ref:
                 parts.append(
-                    f"follow the exact body silhouette, stance, and proportions of the ControlNet depth guide, "
-                    f"keeping the full loose hairstyle and exact face from {ref_token}, natural realistic skin, and the requested outfit"
+                    f"follow the torso, bust, waist, hip, and leg proportions of the ControlNet depth guide, "
+                    f"while keeping the exact face, matte skin tone, freckles, hair color, bangs, and full loose hairstyle from {ref_token}, and the requested outfit"
                 )
             if extreme_clauses:
                 parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
@@ -344,14 +346,16 @@ class CharacterStudioBodyBuilder:
                 parts.append(clean_notes)
             parts.append(
                 f"clean seamless light-grey cyclorama studio background and floor, arms relaxed naturally at {possessive} sides, "
-                "natural human anatomy, neutral balanced 5500K diffused studio softbox lighting preserving true face skin tone, "
+                "natural human anatomy, soft flat overcast-style diffused lighting matching the exact cool-neutral skin color and matte texture of the reference face with no harsh specular highlights, "
                 "sharp focus head to bare feet, 35mm full-body studio photograph"
             )
 
         body_prompt = ". ".join(parts)
         negative_prompt = (
             "close-up, portrait crop, head and shoulders, waist-up, cropped head, cropped legs, cropped feet, "
-            "aged skin, blotchy skin, heavy freckles, sun damage, wrinkled, plastic skin, doll-like, CGI, 3d render, "
+            "different face, altered facial features, tied hair, ponytail, bun, slicked back hair, wrong hair color, "
+            "oily skin, shiny skin, glossy skin, sweaty skin, tan, bronzed skin, orange skin tone, "
+            "aged skin, wrinkled, plastic skin, doll-like, CGI, 3d render, "
             "deformed anatomy, extra limbs, blurry, oversaturated"
         )
 

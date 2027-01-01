@@ -216,7 +216,7 @@
         { "name": "MODEL", "type": "MODEL", "links": [23], "slot_index": 0 }
       ],
       "properties": { "Node name for S&R": "QwenImageDiffsynthControlnet" },
-      "widgets_values": [0.75, 0.0, 0.78]
+      "widgets_values": [0.55, 0.12, 0.55]
     }
   ],
   "links": [
