@@ -132,7 +132,7 @@
       "widgets_values": [
         "my_character",
         "CREATE",
-        "Qwen-Image 2.1 (Local)",
+        "MiniMax H3 Q5 (Local)",
         "1:1 Square (1024x1024)",
         70,
         1,
@@ -192,7 +192,7 @@
     },
     {
       "id": 2,
-      "type": "UNETLoader",
+      "type": "UnetLoaderGGUF",
       "pos": [
         40,
         840
@@ -216,16 +216,15 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "UNETLoader"
+        "Node name for S&R": "UnetLoaderGGUF"
       },
       "widgets_values": [
-        "qwen_image_2.1_turbo_int8_convrot.safetensors",
-        "default"
+        "MiniMax-H3-Image-Pruned-Q5_K_M.gguf"
       ]
     },
     {
       "id": 4,
-      "type": "CLIPLoader",
+      "type": "CLIPLoaderGGUF",
       "pos": [
         360,
         840
@@ -249,12 +248,11 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "CLIPLoader"
+        "Node name for S&R": "CLIPLoaderGGUF"
       },
       "widgets_values": [
-        "qwen3vl_8b_int8_convrot.safetensors",
-        "qwen_image",
-        "default"
+        "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+        "minimax"
       ]
     },
     {
@@ -287,7 +285,7 @@
         "Node name for S&R": "VAELoader"
       },
       "widgets_values": [
-        "qwen_image_2.1_vae_bf16.safetensors"
+        "minimax_h3_image_vae_fp16.safetensors"
       ]
     },
     {
@@ -389,8 +387,8 @@
         1024,
         1024,
         1,
-        "64 (Qwen-Image 2.1)",
-        "qwen_image21 (Vision Blend - New Face)"
+        "24 (MiniMax H3 Image)",
+        "minimax_h3 (Image / Multi-Ref)"
       ]
     },
     {
@@ -445,7 +443,7 @@
       "widgets_values": [
         101,
         "randomize",
-        8,
+        6,
         1.0,
         "euler",
         "simple",
@@ -639,7 +637,7 @@
   ],
   "groups": [
     {
-      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference) \u2014 v0.6.4",
+      "title": "Face Builder & 01 RESULTS Gallery (MiniMax H3 Q5 Multi-Reference) — v0.6.4",
       "bounding": [
         20,
         20,
@@ -650,7 +648,7 @@
       "font_size": 18
     },
     {
-      "title": "Qwen-Image 2.1 Turbo Backend (auto-synced by Face Builder model selector)",
+      "title": "MiniMax H3 Q5 Backend (auto-synced by Face Builder model selector)",
       "bounding": [
         20,
         800,
