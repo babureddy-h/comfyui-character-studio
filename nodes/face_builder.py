@@ -61,7 +61,7 @@ class CharacterStudioFaceBuilder:
             "required": {
                 "character_name": ("STRING", {"default": "my_character"}),
                 "mode": (["CREATE", "EDIT"], {"default": "CREATE"}),
-                "model_preset": (MODEL_PRESETS, {"default": "MiniMax H3 Q5 (Local)"}),
+                "model_preset": (MODEL_PRESETS, {"default": "Qwen-Image 2.1 (Local)"}),
                 "aspect_ratio": (list(ASPECT_RATIOS.keys()), {"default": "1:1 Square (1024x1024)"}),
                 "similarity": ("INT", {"default": 85, "min": 10, "max": 100, "step": 5}),
                 "num_generations": ("INT", {"default": 1, "min": 1, "max": 8, "step": 1}),
@@ -257,8 +257,7 @@ class CharacterStudioFaceBuilder:
             sim_phrase = "create a fresh face loosely inspired by the references"
 
         if mode == "EDIT":
-            ref_one = "<image1>" if model_preset == "Qwen-Image 2.1 (Local)" else ("<Picture 1>" if str(model_preset).startswith("MiniMax H3") else "Image 1")
-            parts = [f"Edit {ref_one}:"]
+            parts = [f"Edit {('<image1>' if model_preset == 'Qwen-Image 2.1 (Local)' else 'Image 1')}:"]
             if targeted_edit.strip():
                 parts.append(targeted_edit.strip())
             if extra_details.strip():
