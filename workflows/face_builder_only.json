@@ -5,32 +5,130 @@
     {
       "id": 1,
       "type": "CharacterStudioFaceBuilder",
-      "pos": [40, 80],
-      "size": [680, 560],
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        680,
+        560
+      ],
       "flags": {},
       "order": 0,
       "mode": 0,
       "inputs": [
-        { "name": "ref_image_1", "type": "IMAGE", "link": null },
-        { "name": "ref_image_2", "type": "IMAGE", "link": null },
-        { "name": "ref_image_3", "type": "IMAGE", "link": null },
-        { "name": "ref_image_4", "type": "IMAGE", "link": null },
-        { "name": "ref_image_5", "type": "IMAGE", "link": null },
-        { "name": "ref_image_6", "type": "IMAGE", "link": null }
+        {
+          "name": "ref_image_1",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_2",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_3",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_4",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_5",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_6",
+          "type": "IMAGE",
+          "link": null
+        }
       ],
       "outputs": [
-        { "name": "routing_prompt", "type": "STRING", "links": [1], "slot_index": 0 },
-        { "name": "negative_prompt", "type": "STRING", "links": [2], "slot_index": 1 },
-        { "name": "width", "type": "INT", "links": [3], "slot_index": 2 },
-        { "name": "height", "type": "INT", "links": [4], "slot_index": 3 },
-        { "name": "similarity_weight", "type": "FLOAT", "links": [], "slot_index": 4 },
-        { "name": "batch_size", "type": "INT", "links": [5], "slot_index": 5 },
-        { "name": "primary_face_ref", "type": "IMAGE", "links": [], "slot_index": 6 },
-        { "name": "ref_batch", "type": "IMAGE", "links": [16], "slot_index": 7 },
-        { "name": "ref_count", "type": "INT", "links": [18], "slot_index": 8 },
-        { "name": "face_config_json", "type": "STRING", "links": [6], "slot_index": 9 }
+        {
+          "name": "routing_prompt",
+          "type": "STRING",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            4
+          ],
+          "slot_index": 3
+        },
+        {
+          "name": "similarity_weight",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "links": [
+            5
+          ],
+          "slot_index": 5
+        },
+        {
+          "name": "primary_face_ref",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 6
+        },
+        {
+          "name": "ref_batch",
+          "type": "IMAGE",
+          "links": [
+            16
+          ],
+          "slot_index": 7
+        },
+        {
+          "name": "ref_count",
+          "type": "INT",
+          "links": [
+            18
+          ],
+          "slot_index": 8
+        },
+        {
+          "name": "face_config_json",
+          "type": "STRING",
+          "links": [
+            6
+          ],
+          "slot_index": 9
+        }
       ],
-      "properties": { "Node name for S&R": "CharacterStudioFaceBuilder" },
+      "properties": {
+        "Node name for S&R": "CharacterStudioFaceBuilder"
+      },
       "widgets_values": [
         "my_character",
         "CREATE",
@@ -53,19 +151,40 @@
     {
       "id": 9,
       "type": "CharacterStudioGallery",
-      "pos": [760, 80],
-      "size": [680, 720],
+      "pos": [
+        760,
+        80
+      ],
+      "size": [
+        680,
+        720
+      ],
       "flags": {},
       "order": 7,
       "mode": 0,
       "inputs": [
-        { "name": "images", "type": "IMAGE", "link": 15 },
-        { "name": "metadata_json", "type": "STRING", "link": 6 }
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "link": 6
+        }
       ],
       "outputs": [
-        { "name": "saved_paths_json", "type": "STRING", "links": [], "slot_index": 0 }
+        {
+          "name": "saved_paths_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "CharacterStudioGallery" },
+      "properties": {
+        "Node name for S&R": "CharacterStudioGallery"
+      },
       "widgets_values": [
         "character_studio",
         "character"
@@ -74,149 +193,477 @@
     {
       "id": 2,
       "type": "UNETLoader",
-      "pos": [40, 840],
-      "size": [290, 82],
+      "pos": [
+        40,
+        840
+      ],
+      "size": [
+        290,
+        82
+      ],
       "flags": {},
       "order": 1,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "MODEL", "type": "MODEL", "links": [8], "slot_index": 0 }
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "UNETLoader" },
-      "widgets_values": ["qwen_image_2.1_turbo_int8_convrot.safetensors", "default"]
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "default"
+      ]
     },
     {
       "id": 4,
       "type": "CLIPLoader",
-      "pos": [360, 840],
-      "size": [290, 106],
+      "pos": [
+        360,
+        840
+      ],
+      "size": [
+        290,
+        106
+      ],
       "flags": {},
       "order": 2,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "CLIP", "type": "CLIP", "links": [9], "slot_index": 0 }
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            9
+          ],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "CLIPLoader" },
-      "widgets_values": ["qwen3vl_8b_int8_convrot.safetensors", "qwen_image", "default"]
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image",
+        "default"
+      ]
     },
     {
       "id": 5,
       "type": "VAELoader",
-      "pos": [360, 970],
-      "size": [290, 58],
+      "pos": [
+        360,
+        970
+      ],
+      "size": [
+        290,
+        58
+      ],
       "flags": {},
       "order": 3,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "VAE", "type": "VAE", "links": [10, 17], "slot_index": 0 }
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            10,
+            17
+          ],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "VAELoader" },
-      "widgets_values": ["qwen_image_2.1_vae_bf16.safetensors"]
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_2.1_vae_bf16.safetensors"
+      ]
     },
     {
       "id": 6,
       "type": "CharacterStudioConditioning",
-      "pos": [680, 840],
-      "size": [320, 260],
+      "pos": [
+        680,
+        840
+      ],
+      "size": [
+        320,
+        260
+      ],
       "flags": {},
       "order": 4,
       "mode": 0,
       "inputs": [
-        { "name": "clip", "type": "CLIP", "link": 9 },
-        { "name": "positive_prompt", "type": "STRING", "link": 1 },
-        { "name": "negative_prompt", "type": "STRING", "link": 2 },
-        { "name": "width", "type": "INT", "link": 3 },
-        { "name": "height", "type": "INT", "link": 4 },
-        { "name": "batch_size", "type": "INT", "link": 5 },
-        { "name": "vae", "type": "VAE", "link": 17 },
-        { "name": "ref_image", "type": "IMAGE", "link": null },
-        { "name": "ref_batch", "type": "IMAGE", "link": 16 },
-        { "name": "ref_count", "type": "INT", "link": 18 }
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 9
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING",
+          "link": 1
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING",
+          "link": 2
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": 3
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 4
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "link": 5
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 17
+        },
+        {
+          "name": "ref_image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_batch",
+          "type": "IMAGE",
+          "link": 16
+        },
+        {
+          "name": "ref_count",
+          "type": "INT",
+          "link": 18
+        }
       ],
       "outputs": [
-        { "name": "positive", "type": "CONDITIONING", "links": [11], "slot_index": 0 },
-        { "name": "negative", "type": "CONDITIONING", "links": [12], "slot_index": 1 },
-        { "name": "latent", "type": "LATENT", "links": [13], "slot_index": 2 }
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            11
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [
+            12
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            13
+          ],
+          "slot_index": 2
+        }
       ],
-      "properties": { "Node name for S&R": "CharacterStudioConditioning" },
-      "widgets_values": [1024, 1024, 1, "64 (Qwen-Image 2.1)", "qwen_image21 (Vision Blend - New Face)"]
+      "properties": {
+        "Node name for S&R": "CharacterStudioConditioning"
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        1,
+        "64 (Qwen-Image 2.1)",
+        "qwen_image21 (Vision Blend - New Face)"
+      ]
     },
     {
       "id": 7,
       "type": "KSampler",
-      "pos": [1030, 840],
-      "size": [290, 262],
+      "pos": [
+        1030,
+        840
+      ],
+      "size": [
+        290,
+        262
+      ],
       "flags": {},
       "order": 5,
       "mode": 0,
       "inputs": [
-        { "name": "model", "type": "MODEL", "link": 8 },
-        { "name": "positive", "type": "CONDITIONING", "link": 11 },
-        { "name": "negative", "type": "CONDITIONING", "link": 12 },
-        { "name": "latent_image", "type": "LATENT", "link": 13 }
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 8
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 11
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 12
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 13
+        }
       ],
       "outputs": [
-        { "name": "LATENT", "type": "LATENT", "links": [14], "slot_index": 0 }
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            14
+          ],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "KSampler" },
-      "widgets_values": [101, "randomize", 8, 1.0, "euler", "simple", 1.0]
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        101,
+        "randomize",
+        8,
+        1.0,
+        "euler",
+        "simple",
+        1.0
+      ]
     },
     {
       "id": 8,
       "type": "VAEDecodeTiled",
-      "pos": [1350, 840],
-      "size": [220, 150],
+      "pos": [
+        1350,
+        840
+      ],
+      "size": [
+        220,
+        150
+      ],
       "flags": {},
       "order": 6,
       "mode": 0,
       "inputs": [
-        { "name": "samples", "type": "LATENT", "link": 14 },
-        { "name": "vae", "type": "VAE", "link": 10 }
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 14
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 10
+        }
       ],
       "outputs": [
-        { "name": "IMAGE", "type": "IMAGE", "links": [15], "slot_index": 0 }
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            15
+          ],
+          "slot_index": 0
+        }
       ],
-      "properties": { "Node name for S&R": "VAEDecodeTiled" },
-      "widgets_values": [512, 64, 64, 8]
+      "properties": {
+        "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+        512,
+        64,
+        64,
+        8
+      ]
     }
   ],
   "links": [
-    [1, 1, 0, 6, 1, "STRING"],
-    [2, 1, 1, 6, 2, "STRING"],
-    [3, 1, 2, 6, 3, "INT"],
-    [4, 1, 3, 6, 4, "INT"],
-    [5, 1, 5, 6, 5, "INT"],
-    [6, 1, 9, 9, 1, "STRING"],
-    [8, 2, 0, 7, 0, "MODEL"],
-    [9, 4, 0, 6, 0, "CLIP"],
-    [10, 5, 0, 8, 1, "VAE"],
-    [11, 6, 0, 7, 1, "CONDITIONING"],
-    [12, 6, 1, 7, 2, "CONDITIONING"],
-    [13, 6, 2, 7, 3, "LATENT"],
-    [14, 7, 0, 8, 0, "LATENT"],
-    [15, 8, 0, 9, 0, "IMAGE"],
-    [16, 1, 7, 6, 8, "IMAGE"],
-    [17, 5, 0, 6, 6, "VAE"],
-    [18, 1, 8, 6, 9, "INT"]
+    [
+      1,
+      1,
+      0,
+      6,
+      1,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      1,
+      6,
+      2,
+      "STRING"
+    ],
+    [
+      3,
+      1,
+      2,
+      6,
+      3,
+      "INT"
+    ],
+    [
+      4,
+      1,
+      3,
+      6,
+      4,
+      "INT"
+    ],
+    [
+      5,
+      1,
+      5,
+      6,
+      5,
+      "INT"
+    ],
+    [
+      6,
+      1,
+      9,
+      9,
+      1,
+      "STRING"
+    ],
+    [
+      8,
+      2,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      9,
+      4,
+      0,
+      6,
+      0,
+      "CLIP"
+    ],
+    [
+      10,
+      5,
+      0,
+      8,
+      1,
+      "VAE"
+    ],
+    [
+      11,
+      6,
+      0,
+      7,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      12,
+      6,
+      1,
+      7,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      13,
+      6,
+      2,
+      7,
+      3,
+      "LATENT"
+    ],
+    [
+      14,
+      7,
+      0,
+      8,
+      0,
+      "LATENT"
+    ],
+    [
+      15,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      16,
+      1,
+      7,
+      6,
+      8,
+      "IMAGE"
+    ],
+    [
+      17,
+      5,
+      0,
+      6,
+      6,
+      "VAE"
+    ],
+    [
+      18,
+      1,
+      8,
+      6,
+      9,
+      "INT"
+    ]
   ],
   "groups": [
     {
-      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference)",
-      "bounding": [20, 20, 1450, 800],
+      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference) \u2014 v0.6.2",
+      "bounding": [
+        20,
+        20,
+        1450,
+        800
+      ],
       "color": "#3f4b8c",
       "font_size": 18
     },
     {
       "title": "Qwen-Image 2.1 Turbo Backend (auto-synced by Face Builder model selector)",
-      "bounding": [20, 800, 1600, 330],
+      "bounding": [
+        20,
+        800,
+        1600,
+        330
+      ],
       "color": "#2f4f4f",
       "font_size": 18
     }
   ],
   "config": {},
-  "extra": {},
+  "extra": {
+    "cs_version": "0.6.2"
+  },
   "version": 0.4
 }

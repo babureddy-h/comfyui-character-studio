@@ -2,6 +2,53 @@ import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { HM08Viewport } from "./hm08_renderer.js";
 
+const CS_UI_VERSION = "0.6.2";
+let _csServerVersionPromise = null;
+function fetchServerVersion() {
+  if (!_csServerVersionPromise) {
+    _csServerVersionPromise = api
+      .fetchApi("/character_studio/version")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.version || null)
+      .catch(() => null);
+  }
+  return _csServerVersionPromise;
+}
+
+function createVersionBadge() {
+  const pill = document.createElement("span");
+  pill.style.cssText =
+    "font-size:10px;font-weight:700;letter-spacing:0.06em;padding:2px 6px;border-radius:4px;" +
+    "border:1px solid #334155;background:#11141c;color:#93c5fd;white-space:nowrap;flex-shrink:0;";
+  pill.textContent = `v${CS_UI_VERSION}`;
+
+  const update = async () => {
+    const srv = await fetchServerVersion();
+    const wf = app.graph?.extra?.cs_version || null;
+    const tip = `UI: v${CS_UI_VERSION} | Server: ${srv ? "v" + srv : "old"} | Workflow: ${wf ? "v" + wf : "unversioned"}`;
+    pill.title = tip;
+    if (srv && srv !== CS_UI_VERSION) {
+      pill.textContent = `UI v${CS_UI_VERSION} ≠ SRV v${srv}`;
+      pill.style.color = "#fbbf24";
+      pill.style.borderColor = "#b45309";
+      pill.style.background = "#2a1f0a";
+    } else if (wf && wf !== CS_UI_VERSION) {
+      pill.textContent = `WF v${wf} ≠ v${CS_UI_VERSION}`;
+      pill.style.color = "#fbbf24";
+      pill.style.borderColor = "#b45309";
+      pill.style.background = "#2a1f0a";
+    } else {
+      pill.textContent = `v${CS_UI_VERSION}`;
+      pill.style.color = "#86efac";
+      pill.style.borderColor = "#166534";
+      pill.style.background = "#0a2013";
+    }
+  };
+  setTimeout(update, 150);
+  pill._csRefreshVersion = update;
+  return pill;
+}
+
 const ATTRIBUTE_TAGS = [
   "Face",
   "Face shape",
@@ -888,7 +935,8 @@ app.registerExtension({
         createBtn.onclick = () => setMode("CREATE");
         editBtn.onclick = () => setMode("EDIT");
 
-        topbar.append(nameCol, createBtn, editBtn, modelSelect);
+        const faceVerBadge = createVersionBadge();
+        topbar.append(nameCol, createBtn, editBtn, modelSelect, faceVerBadge);
 
         // Two-column main grid
         const mainGrid = document.createElement("div");
@@ -1534,7 +1582,8 @@ app.registerExtension({
           applyModelPresetToGraph(modelSelect.value, "CharacterStudioBodyBuilder");
         };
 
-        topbar.append(nameCol, womanBtn, manBtn, createBtn, editBtn, modelSelect);
+        const bodyVerBadge = createVersionBadge();
+        topbar.append(nameCol, womanBtn, manBtn, createBtn, editBtn, modelSelect, bodyVerBadge);
 
         // ---- 3-COLUMN MAIN GRID ----
         const main3 = document.createElement("div");
@@ -2146,10 +2195,14 @@ app.registerExtension({
         const label = document.createElement("span");
         label.className = "cs-sec-label";
         label.textContent = "01 RESULTS";
+        const verPill = createVersionBadge();
         const badge = document.createElement("span");
         badge.className = "cs-clear-all";
         badge.textContent = "NO TAKES YET";
-        head.append(label, badge);
+        const headRight = document.createElement("div");
+        headRight.style.cssText = "display:flex;align-items:center;gap:6px;";
+        headRight.append(verPill, badge);
+        head.append(label, headRight);
 
         const stage = document.createElement("div");
         stage.style.cssText =

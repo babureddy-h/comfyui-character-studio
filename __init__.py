@@ -9,6 +9,21 @@ from .nodes.conditioning import CharacterStudioConditioning
 from .nodes.upscaler import CharacterStudioUpscaler
 from .nodes.face_refiner import CharacterStudioFaceRefiner
 
+
+def _read_suite_version() -> str:
+    try:
+        toml_path = os.path.join(os.path.dirname(__file__), "pyproject.toml")
+        with open(toml_path, "r", encoding="utf-8") as f:
+            m = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M)
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return "0.0.0"
+
+
+SUITE_VERSION = _read_suite_version()
+
 NODE_CLASS_MAPPINGS = {
     "CharacterStudioFaceBuilder": CharacterStudioFaceBuilder,
     "CharacterStudioBodyBuilder": CharacterStudioBodyBuilder,
@@ -21,14 +36,14 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "CharacterStudioFaceBuilder": "Character Studio — Face Builder",
-    "CharacterStudioBodyBuilder": "Character Studio — Body Builder",
-    "CharacterStudioSheetBuilder": "Character Studio — Character Sheet",
-    "CharacterStudioGallery": "Character Studio — Gallery",
-    "CharacterStudioRefRouter": "Character Studio — Reference Tensor Router",
-    "CharacterStudioConditioning": "Character Studio — Conditioning & Latent",
-    "CharacterStudioUpscaler": "Character Studio — Upscaler (2K / 4K / 8K)",
-    "CharacterStudioFaceRefiner": "Character Studio — Face Refiner (Pass 2)",
+    "CharacterStudioFaceBuilder": f"Character Studio — Face Builder (v{SUITE_VERSION})",
+    "CharacterStudioBodyBuilder": f"Character Studio — Body Builder (v{SUITE_VERSION})",
+    "CharacterStudioSheetBuilder": f"Character Studio — Character Sheet (v{SUITE_VERSION})",
+    "CharacterStudioGallery": f"Character Studio — Gallery (v{SUITE_VERSION})",
+    "CharacterStudioRefRouter": f"Character Studio — Reference Tensor Router (v{SUITE_VERSION})",
+    "CharacterStudioConditioning": f"Character Studio — Conditioning & Latent (v{SUITE_VERSION})",
+    "CharacterStudioUpscaler": f"Character Studio — Upscaler (2K / 4K / 8K) (v{SUITE_VERSION})",
+    "CharacterStudioFaceRefiner": f"Character Studio — Face Refiner (Pass 2) (v{SUITE_VERSION})",
 }
 
 WEB_DIRECTORY = "./web"
@@ -48,6 +63,10 @@ def _register_routes():
 
     if PromptServer.instance is None:
         return
+
+    @PromptServer.instance.routes.get("/character_studio/version")
+    async def cs_get_version(request):
+        return web.json_response({"version": SUITE_VERSION})
 
     @PromptServer.instance.routes.post("/character_studio/upscale")
     async def cs_upscale_image(request):
