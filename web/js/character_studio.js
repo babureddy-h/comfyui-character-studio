@@ -1035,8 +1035,11 @@ app.registerExtension({
         runBtn.className = "cs-run-btn";
         runBtn.textContent = "▶ RUN";
         runBtn.onclick = () => {
-          syncClipTypeForGraph(findWidget(this, "model_preset")?.value || modelSelect.value);
-          app.queuePrompt?.(0, 1);
+          const preset = findWidget(this, "model_preset")?.value || modelSelect.value;
+          syncClipTypeForGraph(preset);
+          const nGen = Math.max(1, Number(findWidget(this, "num_generations")?.value || 1));
+          const isMiniMax = String(preset).startsWith("MiniMax H3");
+          app.queuePrompt?.(0, isMiniMax ? nGen : 1);
         };
 
         rightCol.append(frameSec, simSec, genSec, runBtn);
@@ -2360,7 +2363,10 @@ app.registerExtension({
         regenBtn.textContent = "REGENERATE";
         regenBtn.onclick = () => {
           syncClipTypeForGraph();
-          app.queuePrompt?.(0, 1);
+          const fb = (app.graph?._nodes || app.graph?.nodes || []).find((n) => n.type === "CharacterStudioFaceBuilder");
+          const preset = findWidget(fb, "model_preset")?.value || "";
+          const nGen = Math.max(1, Number(findWidget(fb, "num_generations")?.value || 1));
+          app.queuePrompt?.(0, String(preset).startsWith("MiniMax H3") ? nGen : 1);
         };
 
         const dlAllBtn = document.createElement("button");

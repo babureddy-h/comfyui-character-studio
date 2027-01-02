@@ -186,9 +186,11 @@ class CharacterStudioConditioning:
             samples = torch.zeros((batch_size, 64, lh, lw), dtype=torch.float32)
             latent = {"samples": samples}
         elif str(latent_channels).startswith("24"):
+            # MiniMax H3 DiT only supports batch_size == 1 per KSampler pass;
+            # multi-generation counts are queued sequentially by the UI.
             lh = max(4, (round(height / 32) * 32) // 16)
             lw = max(4, (round(width / 32) * 32) // 16)
-            samples = torch.zeros((batch_size, 24, 1, lh, lw), dtype=torch.float32)
+            samples = torch.zeros((1, 24, 1, lh, lw), dtype=torch.float32)
             latent = {"samples": samples}
         else:
             channels = 16 if str(latent_channels).startswith("16") else 4

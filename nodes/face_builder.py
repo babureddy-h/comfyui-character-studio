@@ -35,6 +35,15 @@ MODEL_PRESETS = [
     "Qwen-Image-Edit",
 ]
 
+TRAIT_PHRASES = {
+    "lips": "exact lip shape, cupid's bow, and mouth contour",
+    "lip size": "exact lip fullness, thickness, and volume",
+    "eyes": "exact eye anatomy and gaze",
+    "eye color": "exact iris color and hue",
+    "eye shape": "exact almond/eyelid shape and tilt",
+    "hairstyle": "exact hairstyle, parting, and silhouette",
+}
+
 ASPECT_RATIOS = {
     "1:1 Square (1024x1024)": (1024, 1024),
     "4:5 Social (896x1120)": (896, 1120),
@@ -226,7 +235,7 @@ class CharacterStudioFaceBuilder:
                     primary_ref = img
                 for t in slot_tags:
                     active_refs.append({"slot": idx, "seq": seq_idx, "tag": t})
-                joined = " and ".join(t.lower() for t in slot_tags)
+                joined = " and ".join(TRAIT_PHRASES.get(t.lower(), t.lower()) for t in slot_tags)
                 if model_preset == "Qwen-Image 2.1 (Local)":
                     ref_token = f"<image{seq_idx}>"
                 elif str(model_preset).startswith("MiniMax H3"):
