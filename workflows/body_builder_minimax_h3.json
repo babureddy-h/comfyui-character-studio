@@ -540,7 +540,7 @@
         "Node name for S&R": "CharacterStudioFaceRefiner"
       },
       "widgets_values": [
-        true,
+        false,
         42,
         "fixed",
         6,
@@ -738,7 +738,7 @@
   ],
   "groups": [
     {
-      "title": "Body Builder (MiniMax H3 GGUF Q5 / Q2_K) & 01 RESULTS Gallery \u2014 v0.6.3",
+      "title": "Body Builder (MiniMax H3 GGUF Q5 / Q2_K) & 01 RESULTS Gallery \u2014 v0.6.4",
       "bounding": [
         20,
         20,
@@ -762,7 +762,7 @@
   ],
   "config": {},
   "extra": {
-    "cs_version": "0.6.3"
+    "cs_version": "0.6.4"
   },
   "version": 0.4
 }
