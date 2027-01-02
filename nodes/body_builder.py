@@ -251,23 +251,25 @@ class CharacterStudioBodyBuilder:
             extreme_clauses.append(f"obese, heavy, plus-size {subject_word} with substantial body weight, soft round belly, thick wide waist, wide hips, thick full thighs, and full upper arms")
 
         bust_sv = sliders.get("bust")
+        bust_in_extreme = False
         if bust_sv is not None and bust_sv >= 700:
+            bust_in_extreme = True
             extreme_clauses.append(
-                f"extremely colossal, maximally oversized {chest_label} dramatically wider than {possessive} ribcage and projecting very far forward "
-                f"with natural rounded shape and uniform skin tone matching {possessive} torso and face"
+                f"maximally oversized, colossal {chest_label} dramatically wider than {possessive} ribcage with natural rounded shape and uniform matching skin tone"
             )
         elif bust_sv is not None and bust_sv >= 450:
+            bust_in_extreme = True
             extreme_clauses.append(
-                f"hugely oversized, hyper-voluminous, dramatically large and heavy {chest_label} clearly much wider than {possessive} waist and ribcage "
-                f"with natural rounded anatomy and exact matching skin tone and texture (no pale patches, no plastic spheres)"
+                f"dramatically oversized, hyper-voluminous {chest_label} clearly wider than {possessive} waist and ribcage with natural rounded anatomy and uniform matching skin tone"
             )
         elif bust_sv is not None and bust_sv >= 260:
+            bust_in_extreme = True
             extreme_clauses.append(
-                f"very large, heavy, prominently oversized {chest_label} clearly much larger than {possessive} ribcage "
-                f"with natural rounded shape and uniform matching skin tone"
+                f"prominently oversized, very full {chest_label} clearly larger than {possessive} ribcage with natural rounded shape and uniform matching skin tone"
             )
         elif bust_sv is not None and bust_sv >= 185:
-            extreme_clauses.append(f"very full, heavy, large {chest_label} with natural shape and matching skin tone")
+            bust_in_extreme = True
+            extreme_clauses.append(f"very full, generous {chest_label} with natural shape and matching skin tone")
 
         hips_sv = sliders.get("hips")
         if hips_sv is not None and hips_sv >= 220:
@@ -298,6 +300,9 @@ class CharacterStudioBodyBuilder:
             # Don't let stale "slim waist" / "flat stomach" cancel out an obese build!
             if heavy_build and key in ("waist", "stomach", "thighs", "arms") and (sliders.get(key) or 100) <= 105:
                 continue
+            # Avoid duplicating bust adjectives across both extreme_clauses and traits
+            if key == "bust" and bust_in_extreme:
+                continue
             sp = _slider_phrase(key, label, lo_w, hi_w, ex_w, preset_val=val)
             if sp:
                 traits.append(sp)
@@ -323,7 +328,7 @@ class CharacterStudioBodyBuilder:
                 outfit_clause = raw_outfit
             else:
                 if "bikini" in lo and not any(k in lo for k in ("top", "bottom", "no top", "topless")):
-                    outfit_clause = f"wearing {raw_outfit} (matching bikini top and bottoms both clearly worn)"
+                    outfit_clause = f"wearing {raw_outfit} with a matching bikini top fully covering the chest and matching bikini bottoms"
                 else:
                     outfit_clause = f"wearing {raw_outfit}"
         elif not clean_body_notes and not clean_notes:
@@ -341,13 +346,16 @@ class CharacterStudioBodyBuilder:
                 parts.append(clean_notes)
             parts.append("clean seamless light-grey studio background, soft even studio lighting, natural photographic realism")
         else:
-            # Lead strongly with full-length camera distance so close-up face references
-            # NEVER hijack framing into a tight chest-up portrait.
-            parts = [
+            # Lead strongly with full-length camera distance AND outfit right up front
+            # so models never drop the top or let close-up refs hijack framing.
+            opening = (
                 f"Wide full-length head-to-toe studio photograph of a {subject_word} standing straight facing the camera, "
                 f"camera positioned far back capturing the entire body from the top of {possessive} head all the way down to {possessive} bare feet standing flat on the studio floor, "
-                f"with clear empty space above {possessive} head and visible floor beneath {possessive} feet",
-            ]
+                f"with clear empty space above {possessive} head and visible floor beneath {possessive} feet"
+            )
+            if outfit_clause:
+                opening += f", {outfit_clause}"
+            parts = [opening]
             if ref_count > 0:
                 parts.append(
                     f"use the exact same {subject_word} from {ref_token}: preserve {possessive} exact face, identity, youthful age, "
@@ -367,8 +375,6 @@ class CharacterStudioBodyBuilder:
                 parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
             if traits:
                 parts.append("body structure and proportions: " + ", ".join(traits))
-            if outfit_clause:
-                parts.append(outfit_clause)
             if clean_body_notes:
                 parts.append(clean_body_notes)
             if clean_notes:
