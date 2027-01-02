@@ -375,9 +375,21 @@ function buildMorphedVerts(data, isMan, weights, outBuf, excess = null) {
       const wSt = gauss(yn, 0.58, 0.085);
       z += stomach * 0.09 * wSt * Math.min(1.0, z / 0.05);
     }
-    if (bust > 0 && inTorso && z > 0.01) {
-      const wBu = gauss(yn, 0.735, 0.052) * gauss(Math.abs(x), 0.055, 0.045);
-      z += bust * 0.075 * wBu;
+    if (bust > 0 && inTorso && z > -0.02) {
+      // Smooth spherical 3D volume expansion in X, Y, and Z (avoids flat cone shelves in depth maps!)
+      const cx = x >= 0 ? 0.056 : -0.056;
+      const cy = 0.728 * hNorm;
+      const cz = 0.050;
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+      const r = Math.hypot(dx / 0.058, dy / 0.068, dz / 0.065);
+      const wBu = Math.exp(-r * r * 1.15);
+      const grow = bust * 0.044 * wBu;
+      const nr = Math.hypot(dx, dy, dz) || 1.0;
+      x += (dx / nr) * grow * 0.60;
+      outBuf[k + 1] = y + (dy / nr) * grow * 0.35;
+      z += (dz / nr) * grow * 0.85 + grow * 0.42;
     }
     outBuf[k] = x;
     outBuf[k + 2] = z;

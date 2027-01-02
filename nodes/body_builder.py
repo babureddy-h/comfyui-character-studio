@@ -215,7 +215,7 @@ class CharacterStudioBodyBuilder:
             except (json.JSONDecodeError, ValueError, TypeError):
                 sliders = {}
 
-        def _slider_phrase(key, label_word, low_word, high_word, extreme_word):
+        def _slider_phrase(key, label_word, low_word, high_word, extreme_word, preset_val="Auto"):
             sv = sliders.get(key)
             if sv is None or abs(sv - 100.0) < 10.0:
                 return ""
@@ -223,15 +223,22 @@ class CharacterStudioBodyBuilder:
                 return f"extremely {low_word} {label_word}"
             if sv < 90:
                 return f"{low_word} {label_word}"
+            # Respect toned/athletic/sculpted presets (110..145) instead of calling them "thick heavy"
+            if sv <= 145:
+                if preset_val and preset_val != "Auto":
+                    return f"{preset_val.lower()} {label_word}"
+                return f"slightly fuller {label_word}"
+            if sv >= 700:
+                return f"colossal, hyper-voluminous, massively oversized {extreme_word} {label_word}"
             if sv >= 450:
-                return f"massively {extreme_word} {label_word}"
+                return f"hugely oversized, very heavy, hyper-voluminous {extreme_word} {label_word}"
             if sv >= 260:
                 return f"dramatically oversized, very heavy, {extreme_word} {label_word}"
             if sv >= 185:
                 return f"very large, heavy, {high_word} {label_word}"
             return f"{high_word} {label_word}"
 
-        # Concrete front-loaded body summary for Qwen-Image 2.1 Turbo (which weights
+        # Concrete front-loaded body summary for diffusion models (which weight
         # early concrete visual descriptions heavily over buried adjectives).
         bsv = sliders.get("build_preset")
         heavy_build = (bsv is not None and bsv >= 185) or ("obese" in (build_preset or "").lower())
@@ -244,10 +251,23 @@ class CharacterStudioBodyBuilder:
             extreme_clauses.append(f"obese, heavy, plus-size {subject_word} with substantial body weight, soft round belly, thick wide waist, wide hips, thick full thighs, and full upper arms")
 
         bust_sv = sliders.get("bust")
-        if bust_sv is not None and bust_sv >= 260:
-            extreme_clauses.append(f"very large, heavy, prominently oversized {chest_label} clearly much larger than {possessive} ribcage")
+        if bust_sv is not None and bust_sv >= 700:
+            extreme_clauses.append(
+                f"extremely colossal, maximally oversized {chest_label} dramatically wider than {possessive} ribcage and projecting very far forward "
+                f"with natural rounded shape and uniform skin tone matching {possessive} torso and face"
+            )
+        elif bust_sv is not None and bust_sv >= 450:
+            extreme_clauses.append(
+                f"hugely oversized, hyper-voluminous, dramatically large and heavy {chest_label} clearly much wider than {possessive} waist and ribcage "
+                f"with natural rounded anatomy and exact matching skin tone and texture (no pale patches, no plastic spheres)"
+            )
+        elif bust_sv is not None and bust_sv >= 260:
+            extreme_clauses.append(
+                f"very large, heavy, prominently oversized {chest_label} clearly much larger than {possessive} ribcage "
+                f"with natural rounded shape and uniform matching skin tone"
+            )
         elif bust_sv is not None and bust_sv >= 185:
-            extreme_clauses.append(f"very full, heavy, large {chest_label}")
+            extreme_clauses.append(f"very full, heavy, large {chest_label} with natural shape and matching skin tone")
 
         hips_sv = sliders.get("hips")
         if hips_sv is not None and hips_sv >= 220:
@@ -278,7 +298,7 @@ class CharacterStudioBodyBuilder:
             # Don't let stale "slim waist" / "flat stomach" cancel out an obese build!
             if heavy_build and key in ("waist", "stomach", "thighs", "arms") and (sliders.get(key) or 100) <= 105:
                 continue
-            sp = _slider_phrase(key, label, lo_w, hi_w, ex_w)
+            sp = _slider_phrase(key, label, lo_w, hi_w, ex_w, preset_val=val)
             if sp:
                 traits.append(sp)
             elif val and val != "Auto":
@@ -302,7 +322,10 @@ class CharacterStudioBodyBuilder:
             elif lo in ("none", "no clothes", "no outfit", "unclothed", "nude", "naked"):
                 outfit_clause = raw_outfit
             else:
-                outfit_clause = f"wearing {raw_outfit}"
+                if "bikini" in lo and not any(k in lo for k in ("top", "bottom", "no top", "topless")):
+                    outfit_clause = f"wearing {raw_outfit} (matching bikini top and bottoms both clearly worn)"
+                else:
+                    outfit_clause = f"wearing {raw_outfit}"
         elif not clean_body_notes and not clean_notes:
             outfit_clause = "wearing a simple matching black cotton bra and underwear"
         else:
@@ -335,7 +358,7 @@ class CharacterStudioBodyBuilder:
                     f"do NOT tie {possessive} hair back or up, do NOT darken or lighten {possessive} hair or skin, do NOT remove {possessive} freckles or unique facial marks, "
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
-            if has_shape_ref:
+            if has_shape_ref and model_preset == "Qwen-Image 2.1 (Local)":
                 parts.append(
                     f"follow the torso, bust, waist, hip, and leg proportions of the ControlNet depth guide, "
                     f"while keeping the exact face, matte skin tone, freckles, hair color, bangs, and full loose hairstyle from {ref_token}, and the requested outfit"
