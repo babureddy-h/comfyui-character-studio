@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Design consistent, ultra-realistic AI characters from scratch—directly inside ComfyUI.</strong><br />
-  Standalone Two-Column Face Builder • Comprehensive Multi-Tag Picker • Animated Body Mannequin • Reference Tensor Router • Results Gallery
+  Standalone Face Builder • 3D MakeHuman HM08 Body Builder • Qwen-Image 2.1 + ControlNet • MiniMax-H3-Image GGUF • 2-Pass Face Refiner • 2K/4K/8K Gallery Upscaling
 </p>
 
 <p align="center">
   <a href="https://registry.comfy.org/nodes/comfyui-character-studio-suite">
-    <img alt="Comfy Registry" src="https://img.shields.io/badge/Comfy%20Registry-v0.3.5-6366f1?style=flat-square" />
+    <img alt="Comfy Registry" src="https://img.shields.io/badge/Comfy%20Registry-v0.6.4-6366f1?style=flat-square" />
   </a>
   <img alt="License" src="https://img.shields.io/badge/license-MIT-34d399?style=flat-square" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-zero%20pip%20deps-a5b4fc?style=flat-square" />
@@ -20,30 +20,41 @@
 
 ---
 
-Stop juggling 6 separate `LoadImage` nodes and 200-word prompt walls just to keep a character's hairstyle, skin texture, or body proportions consistent. **ComfyUI Character Studio Suite** (`comfyui-character-studio-suite`) is a lightweight, open-source custom node pack built for **local GPUs and Runpod** with **zero extra pip dependencies**.
+Stop juggling 6 separate `LoadImage` nodes and 200-word prompt walls just to keep a character's face, hairstyle, skin tone, or body proportions consistent. **ComfyUI Character Studio Suite** (`comfyui-character-studio-suite`) is an open-source custom node pack built for **local GPUs (including 36 GB Apple Silicon Macs) and Runpod** with **zero extra pip dependencies** and **100% offline 3D assets**.
 
-Upload up to **6 reference photos directly inside the Face Builder cards**, attach **multiple facial attribute tags** per photo, preview body changes on an **animated Front/Side mannequin**, generate **multi-angle turnaround and expression sheets**, and inspect every take in the **Results Gallery** with click-to-zoom and one-click downloads.
+Upload up to **6 reference photos directly inside the Face Builder**, sculpt exact body proportions on a **360°-rotatable MakeHuman HM08 3D human mesh** with `0–1000` sliders and **`SKIN / WIRE`** modes, run either **Qwen-Image 2.1 (with ControlNet Depth + 2-pass close-up Face Refiner)** or **MiniMax-H3-Image GGUF (`Q5_K_M` / `Q2_K`)**, upscale approved takes to **`2K / 4K / 8K`** in one click right inside the **Results Gallery**, and verify you're always running matching code/workflows via **live version badges**.
 
 ---
 
-## Node Suite Overview (`v0.3.5`)
+## Node Suite Overview
 
 <p align="center">
-  <img src="assets/nodes_preview.svg" alt="ComfyUI Character Studio Suite v0.3.5 Node Overview" width="100%" />
+  <img src="assets/nodes_preview.svg" alt="ComfyUI Character Studio Suite Node Overview" width="100%" />
 </p>
 
 ---
 
-## What's Inside
+## What's Inside (8 Nodes)
 
 | Node | Purpose | Studio UI & Features |
 | :--- | :--- | :--- |
-| **Face Builder** (`CharacterStudioFaceBuilder`) | Standalone multi-reference portrait builder with `CREATE` / `EDIT` modes, notes, frame presets, similarity weight, and batch generation count. | **Two-column studio panel:** 6 drag-and-drop/upload cards (`01`–`06`), `REPLACE` + `+ ADD TAG` buttons, **multi-tag removable chips** (`Face`, `Face shape`, `Eyes`, `Eye color`, `Eye shape`, `Eyebrows`, `Nose`, `Lips`, `Lip size`, `Cheekbones`, `Jawline`, `Hairstyle`, `Hair color`, `Hair texture`, `Skin tone`, `Skin texture`, `Freckles & moles`, `Expression`, `Makeup`, `Custom`), `02 NOTES`, `03 FRAME` (`1:1`, `4:5`, `3:4`, `2:3` live dotted preview), `04 SIMILARITY`, `05 GENERATIONS` (`1–4`), and `▶ RUN`. |
-| **01 Results / Gallery** (`CharacterStudioGallery`) | Saves PNG outputs with embedded ComfyUI workflow + JSON metadata (`PngInfo`) using sequential naming. | **`01 RESULTS` panel:** `NO TAKES YET` → grid of takes, **click-to-zoom full pane** (`← ALL TAKES`), per-image `↓` download, `REGENERATE`, and `DOWNLOAD ALL`. |
-| **Body Builder** (`CharacterStudioBodyBuilder`) | Sets height, build preset, and per-region proportions, merging seamlessly with `face_config_json`. | **Animated SVG mannequin** with `Front View` / `Side Profile` tabs and clickable regions (`shoulders`, `bust`, `waist`, `hips`, `glutes`, `legs`) synced two-way with dropdowns (purely visual—zero GPU renders until you click Run). |
+| **Face Builder** (`CharacterStudioFaceBuilder`) | Standalone multi-reference portrait builder with `CREATE` / `EDIT` modes, notes, frame presets, similarity weight, and batch generation count. | **Two-column studio panel:** 6 drag-and-drop/upload cards (`01`–`06`), `REPLACE` + `+ ADD TAG` buttons, **multi-tag removable chips** (`Face`, `Face shape`, `Eyes`, `Eye color`, `Eye shape`, `Eyebrows`, `Nose`, `Lips`, `Lip size`, `Cheekbones`, `Jawline`, `Hairstyle`, `Hair color`, `Hair texture`, `Skin tone`, `Skin texture`, `Freckles & moles`, `Expression`, `Makeup`, `Custom`), `02 NOTES`, `03 FRAME` (`1:1`, `4:5`, `3:4`, `2:3`), `04 SIMILARITY`, `05 GENERATIONS` (`1–4`), **model auto-switch dropdown**, live **version badge**, and `▶ RUN`. |
+| **Body Builder** (`CharacterStudioBodyBuilder`) | 3-column full-body studio builder (`4.2 MP` `9:16` `1536×2720` & `3:4` `1792×2368`) that pairs your reference face with exact sculpted 3D body proportions and outfits. | **Real CC0 MakeHuman HM08 3D human mesh** (`web/js/hm08_body.bin`, `WOMAN`/`MAN` bases, `360°` rotation, **`SKIN / WIRE`** toggle, **`SHAPE REF`** toggle), **11 anatomical callouts with `0–1000` fine-tuning sliders** (`100` = normal, `200` = obese/heavy, up to `1000` extreme with smooth bounded morphs and lifted anatomical bust geometry), `01 CHARACTER` upload, `02 OUTFIT` (placed first in prompt so tops aren't dropped), `03 NOTES`, `05 FRAME`, `06 GENERATIONS`, model auto-switch dropdown, live **version badge**, and `depth_map` output (neck-to-toes Z-depth guide). |
+| **01 Results / Gallery** (`CharacterStudioGallery`) | Saves PNG outputs with embedded ComfyUI workflow + JSON metadata (`PngInfo`) using sequential naming. | **Scrollable `01 RESULTS` panel** with click-to-zoom full pane (`← ALL TAKES`), per-image `↓` download, **`2K / 4K / 8K` 1-click post-generation upscale buttons** (`POST /character_studio/upscale`), live **version badge**, `REGENERATE`, and `DOWNLOAD ALL`. |
+| **Face Refiner (Pass 2)** (`CharacterStudioFaceRefiner`) | Optional 2nd-pass close-up head/face/hair refiner for full-body renders (`~10–35s` extra). | Crops the head/neck/shoulders region at `768×768`, runs directly against the reference face with ControlNet off, handles **both** 4D (`Qwen-Image 2.1`) and 5D (`MiniMax H3`) VAEs, and composites back with a wide feathered blend. **ON by default for Qwen-Image 2.1; OFF by default for MiniMax H3** (where single-pass lighting already matches seamlessly). |
+| **Upscaler (2K / 4K / 8K)** (`CharacterStudioUpscaler`) | Standalone upscaler node for `Original`, `2K`, `4K`, `8K`, `2x`, and `4x` output. | Supports optional tiled `UPSCALE_MODEL` with sharp Lanczos + subtle unsharp-mask fallback. Removed from the default `▶ RUN` path so you generate fast first and upscale only winning takes from the Gallery. |
+| **Conditioning & Latent** (`CharacterStudioConditioning`) | All-in-one encoder outputting positive/negative `CONDITIONING` and empty or reference `LATENT`. | Supports **`64 (Qwen-Image 2.1)`** (`Vision Blend`, `Identity Lock - Ref Latent`, `Edit / Pixel-Locked`), **`24 (MiniMax H3 Image)`** (`minimax_h3 (Image / Multi-Ref)` with 5D `[B, 24, 1, H//16, W//16]` latent + `minimax_refs`), **`16 (SD3 / Flux / Z-Image)`**, and **`4 (SD1.5 / SDXL)`**. |
 | **Reference Tensor Router** (`CharacterStudioRefRouter`) | Resizes, crops/pads/stretches, and batches up to 6 reference `IMAGE` tensors into one normalized `(N, H, W, 3)` tensor with `ref_index_json`. | Ready to plug into `FLUX.1 Kontext`, `Qwen-Image-Edit`, `IP-Adapter`, or `PuLID`. |
-| **Conditioning & Latent** (`CharacterStudioConditioning`) | All-in-one helper that encodes positive + negative `CONDITIONING` with your `CLIP` and outputs an empty or VAE-encoded reference `LATENT`. | Replaces manual `CLIPTextEncode` × 2 + `EmptyLatentImage` wiring. |
 | **Character Sheet** (`CharacterStudioSheetBuilder`) | Generates structured prompts and recommended dimensions for turnaround and expression grids. | 8-angle turnaround, 4-angle turnaround, 3×3 expression sheet, 6×3 expression master, and 2×2 outfit grid. |
+
+---
+
+## Live Version Badges (Prevent Stale Tabs & Servers)
+
+Every node title in `NODE_DISPLAY_NAME_MAPPINGS` displays `(v0.6.4)` straight from `pyproject.toml`, and **Face Builder**, **Body Builder**, and **Gallery** show a live status pill powered by `GET /character_studio/version`:
+- **Green `v0.6.4`:** UI JS, live Python server, and loaded workflow JSON all match.
+- **Amber `UI v… ≠ SRV v…`:** Restart ComfyUI to load updated Python nodes.
+- **Amber `WF v… ≠ v…`:** Re-open the workflow JSON from your Workflows menu.
 
 ---
 
@@ -59,68 +70,67 @@ Upload up to **6 reference photos directly inside the Face Builder cards**, atta
 cd ComfyUI/custom_nodes
 git clone https://github.com/babureddy-h/comfyui-character-studio.git
 ```
-Restart ComfyUI. All six nodes appear under **Add Node → Character Studio**.
+Restart ComfyUI. All 8 nodes appear under **Add Node → Character Studio**.
 
 ---
 
-## How to Use
+## Models & Automatic Parameter Switching
 
-### Step 1 — Face Builder (`01 REFERENCES` → `05 GENERATIONS`)
-1. Enter your character's name at the top (saved as `<name>_1.png`, etc.), choose **`✦ CREATE`** or **`EDIT`**, and select your model preset in the top bar (e.g. **`Qwen-Image 2.1 (Local)`**).
-2. Drop or upload up to **6 reference photos** directly inside cards **`01`–`06`** (no separate `LoadImage` nodes needed).
-3. Click **`+ ADD TAG`** on any filled card to toggle **one or multiple facial attributes** in one shot (`Hairstyle`, `Hair color`, `Eye shape`, `Lip size`, `Skin texture`, `Custom...`, etc.), then click **`DONE`**. Cards with no tags blend in naturally for everything other tags don't cover.
-4. Add prompt additions or exclusions in **`02 NOTES`** (e.g., *young Indian woman, matte skin, soft freckles, no shine*).
-5. Pick your ratio in **`03 FRAME`** (`1:1`, `4:5`, `3:4`, `2:3`), dial **`04 SIMILARITY`** (`NEW PERSON` ↔ `NEAR TWIN`), pick **`05 GENERATIONS`** (`1–4`), and click **`▶ RUN`**.
+Switching the **`model_preset`** dropdown in either **Face Builder** or **Body Builder** automatically updates `unet_name`, `clip_name`, `clip.type`, `vae_name`, `KSampler` (`steps`, `cfg`, `sampler_name`, `scheduler`), `CharacterStudioConditioning` (`latent_channels`, `latent_mode` — body vs face mode), `QwenImageDiffsynthControlnet` (`strength`, `start_percent`, `end_percent`), and `CharacterStudioFaceRefiner` (`enabled`, `steps`, `cfg`).
 
-### Step 2 — `01 RESULTS` (Gallery)
-- All generated takes appear inside **`01 RESULTS`**.
-- Click any tile to zoom full-pane (`← ALL TAKES` to return), click **`↓`** to save one image, **`DOWNLOAD ALL`** to export the batch, or **`REGENERATE`** for another pass.
+### Option A — Default Stack: `Qwen-Image 2.1 (Local)` (Best for exact 3D body geometry)
+- **Workflow:** `workflows/body_builder_only.json` (uses `CLIPLoader`) or `workflows/face_builder_only.json`
+- **Diffusion (`models/diffusion_models/`):** `qwen-image-2.1-turbo-Q8_0.gguf` (`7.1 GB`, via `UnetLoaderGGUF` + [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF))
+- **Text / Vision Encoder (`models/text_encoders/`):** `qwen3vl_8b_int8_convrot.safetensors` (`8.7 GB`, `CLIPLoader` `type: qwen_image`)
+- **VAE (`models/vae/`):** `qwen_image_2.1_vae_bf16.safetensors` (`644 MB`, decoded with `VAEDecodeTiled` `512/64/64/8`)
+- **Optional Depth ControlNet (`models/model_patches/`):** `Qwen-Image-2.1-Fun-Controlnet-Union.safetensors` (`7.0 GB`, `strength=0.65, start_percent=0.0, end_percent=0.60`, auto-toggled by `SHAPE REF`)
+- **Pass 2 Face Refiner:** **ON** by default (`8` steps, `CFG 1.0`, `768×768`) — locks exact face/hair/skin after Pass 1 locks exact 3D proportions (`bust=200–500`, `obese=200–400`, etc.)
 
-### Step 3 — Body Builder & Character Sheet
-- Wire `face_config_json` and `primary_face_ref` into **Body Builder**, switch between **Front View** and **Side Profile**, and click regions on the animated mannequin to lock body proportions.
-- Pipe `face_config_json` + `body_config_json` into **Character Sheet** for 8-angle turnarounds and 3×3 / 6×3 expression sheets.
+### Option B — Fast Photoreal Stack: `MiniMax H3 Q5 (Local)` (Best natural skin, hair & hands)
+- **Workflow:** `workflows/body_builder_minimax_h3.json` (uses **`CLIPLoaderGGUF`** — required because `.gguf` text encoders do not appear in standard `CLIPLoader`)
+- **Diffusion (`models/diffusion_models/`):** `MiniMax-H3-Image-Pruned-Q5_K_M.gguf` (`13.1 GB`, recommended) or `MiniMax-H3-Image-Pruned-Q2_K.gguf` (`6.4 GB`, **not recommended for faces** — 2-bit melting artifacts)
+- **Text / Vision Encoder (`models/text_encoders/`):** `qwen3vl_32b_minimax_h3-Q4_K_M.gguf` (`13.6 GB`, `CLIPLoaderGGUF` `type: minimax`)
+- **VAE (`models/vae/`):** `minimax_h3_image_vae_fp16.safetensors` (`1.1 GB`, `24-ch`, decoded with `VAEDecodeTiled`)
+- **Conditioning:** `24 (MiniMax H3 Image)` / `minimax_h3 (Image / Multi-Ref)` (prompt tokens switch automatically to **`<Picture 1>`**)
+- **KSampler:** **`6` steps**, **`CFG 1.0`**, **`euler` / `simple`** (~2 min at `1536×2720` on 36 GB Apple Silicon!)
+- **ControlNet / Pass 2:** Both **OFF** by default (no MiniMax ControlNet wired; Pass 1 already blends face lighting seamlessly onto the body).
 
 ---
 
-## Models & Recommended Settings
+## Recommended Settings Table
 
-### Default Local Stack — `Qwen-Image 2.1 (Local)` (Fits in 36 GB Mac / 16 GB+ VRAM)
-- **Diffusion Model (`models/diffusion_models/`):** `qwen-image-2.1-turbo-Q8_0.gguf` (`7.1 GB`, via `UnetLoaderGGUF` + [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)) or native `qwen_image_2.1_turbo_int8_convrot.safetensors` (`6.8 GB`)
-- **Vision / Text Encoder (`models/text_encoders/`):** `qwen3vl_8b_int8_convrot.safetensors` (`8.7 GB`, `CLIPLoader` `type: qwen_image`)
-- **VAE (`models/vae/`):** `qwen_image_2.1_vae_bf16.safetensors` (`644 MB`)
+| Setting | Qwen-Image 2.1 (Face) | Qwen-Image 2.1 (Body) | MiniMax H3 Q5 (Body) |
+| :--- | :--- | :--- | :--- |
+| **Workflow** | `face_builder_only.json` | `body_builder_only.json` | `body_builder_minimax_h3.json` |
+| **`latent_channels`** | `64 (Qwen-Image 2.1)` | `64 (Qwen-Image 2.1)` | `24 (MiniMax H3 Image)` |
+| **`latent_mode`** | `qwen_image21 (Vision Blend - New Face)` | `qwen_image21 (Identity Lock - Ref Latent)` | `minimax_h3 (Image / Multi-Ref)` |
+| **Steps / CFG** | `8–12` / `1.0–1.8` (`euler`/`simple`) | `8` / `1.0` (`euler`/`simple`) | `6` / `1.0` (`euler`/`simple`) |
+| **Depth ControlNet** | — | `ON` (`0.65`, `0.0–0.60`) | `OFF` |
+| **Pass 2 Face Refiner** | — | `ON` (`8` steps) | `OFF` |
+| **VAE Decode** | `VAEDecodeTiled` (`512/64`) | `VAEDecodeTiled` (`512/64`) | `VAEDecodeTiled` (`512/64`) |
 
-### Recommended Parameters
-
-| Setting | `✦ CREATE` (Blend New Face) | `EDIT` (Targeted Feature Swap) |
-| :--- | :--- | :--- |
-| **Model Preset** | `Qwen-Image 2.1 (Local)` | `Qwen-Image 2.1 (Local)` |
-| **Conditioning `latent_mode`** | `qwen_image21 (Vision Blend - New Face)` | `qwen_image21 (Edit / Pixel-Locked)` |
-| **Conditioning `latent_channels`** | `64 (Qwen-Image 2.1)` | `64 (Qwen-Image 2.1)` |
-| **04 SIMILARITY** | `70%–85%` | `85%–95%` |
-| **KSampler (`Turbo Q8_0`)** | `8–12` steps, `CFG 1.0–1.8`, `euler`, `simple` | `8–12` steps, `CFG 1.0–1.8`, `euler`, `simple` |
-| **KSampler (`Base Qwen 2.1`)** | `20–25` steps, `CFG 3.5–4.0`, `euler`, `simple` | `20–25` steps, `CFG 3.5–4.0`, `euler`, `simple` |
-
-*Other built-in presets in the Face Builder top bar:* `Z-Image Turbo (Local)`, `Krea 2 Raw (Local)`, `MiniMax H3` (`<Picture 1>` tokens), `FLUX.1 Kontext`, and `Qwen-Image-Edit`. Switching the dropdown auto-updates your workflow's loaders, sampler settings, and conditioning mode.
+*Other built-in dropdown presets:* `Z-Image Turbo (Local)`, `Krea 2 Raw (Local)`, `FLUX.1 Kontext`, and `Qwen-Image-Edit`.
 
 ---
 
 ## Fine-Tuning & Optimization Tips
 
-1. **Keep tags focused (1–2 per card):** Putting 6–9 tags on one photo dilutes vision attention. Assign **1–2 crisp, non-overlapping traits per photo** (e.g., `01` → `Face`, `Skin tone`; `02` → `Eye color`, `Eye shape`; `03` → `Lips`, `Lip size`; `04` → `Hairstyle`).
-2. **Reinforce critical traits in `02 NOTES`:** Vision tokens + explicit text lock color and proportions much tighter (e.g., *"warm hazel almond-shaped eyes, full plush lips, natural skin pores"*).
-3. **Use clean, neutral-daylight references:** Warm indoor lighting or tinted filters on a reference photo will shift the eye color or skin tone the vision encoder reads.
-4. **Two-pass `✦ CREATE` → `EDIT` for surgical precision:**
-   - **Pass 1 (`✦ CREATE`):** Generate until face shape, skin texture, and overall look are 85–90% right.
-   - **Pass 2 (`EDIT`):** Click **`EDIT`**, put your Pass 1 output in **`01`**, put the exact eye or lip reference in **`02`**, and describe the swap in **`02 NOTES`** (e.g., *"change only the eyes to match the exact eye color and shape from `<image2>`, keep everything else identical"*).
-5. **Dial CFG / Steps for stricter adherence:** On Turbo `Q8_0`, bumping `KSampler` from `8` steps / `CFG 1.0` to **`10–12` steps / `CFG 1.5–1.8`** sharpens prompt & negative-prompt adherence. For maximum multi-reference strictness, use the non-turbo base `qwen_image_2.1_int8_convrot` at **`20–25` steps, `CFG 3.5–4.0`**.
+1. **Choose the right engine for the job:**
+   - Need **extreme exact body proportions** (`bust=500`, `obese=400`, exact 3D silhouette)? Use **`body_builder_only.json`** (`Qwen-Image 2.1` + Depth ControlNet + Pass 2 Face Refiner).
+   - Need the **fastest, most natural skin, loose hair, and relaxed hands** in `~2 min`? Use **`body_builder_minimax_h3.json`** (`MiniMax H3 Q5_K_M`, `6` steps, `CFG 1.0`).
+2. **Keep Face Builder tags focused (1–2 per card):** Putting 6–9 tags on one photo dilutes vision attention. Assign 1–2 crisp traits per photo (e.g., `01` → `Face`, `Skin tone`; `02` → `Eye color`, `Eye shape`; `03` → `Lips`, `Lip size`; `04` → `Hairstyle`).
+3. **Avoid negative nouns at `CFG 1.0`:** Distilled models (`Turbo Q8_0` and `MiniMax H3`) run at `CFG 1.0`, so they ignore negative prompts and can actually trigger words you tell them *not* to draw. Describe what you *want* clearly (e.g., outfit right up front in `02 OUTFIT`).
+4. **Use `2K / 4K / 8K` only on winning takes:** Click the upscale buttons directly inside **`01 RESULTS`** after generating at default `4.2 MP` — keeps iteration fast and avoids `MPSGraph INT_MAX` memory spikes on Mac.
+5. **HM08 3D mesh licensing:** Bundled MakeHuman HM08 geometry (`web/js/hm08_body.bin`) is CC0 — see [`web/js/HM08_LICENSE.txt`](web/js/HM08_LICENSE.txt).
 
 ---
 
 ## Starter Workflows
 
-- [`workflows/character_studio_pipeline.json`](workflows/character_studio_pipeline.json) — Full standalone pipeline (Face Builder, Reference Tensor Router, Conditioning & Latent, Body Builder, Character Sheet, and `01 RESULTS` Gallery).
-- [`workflows/face_builder_only.json`](workflows/face_builder_only.json) — Focused **Face Builder + `01 RESULTS` Gallery** workflow (wired straight through `Conditioning & Latent` → `KSampler` → `VAEDecode` → Gallery, without Body Builder or Character Sheet).
-- [`workflows/body_builder_only.json`](workflows/body_builder_only.json) — Focused **Body Builder (`04 BODY` silhouette) + `01 RESULTS` Gallery** workflow (wired straight through `Qwen-Image 2.1` → `KSampler` → `VAEDecode` → Gallery).
+- [`workflows/body_builder_only.json`](workflows/body_builder_only.json) — Default **Body Builder (`04 BODY` HM08 3D mesh)** + `Qwen-Image 2.1` + Depth ControlNet + Pass 2 Face Refiner + `01 RESULTS` Gallery.
+- [`workflows/body_builder_minimax_h3.json`](workflows/body_builder_minimax_h3.json) — **Body Builder** + **`MiniMax-H3-Image GGUF` (`Q5_K_M` / `Q2_K`)** + `CLIPLoaderGGUF` (`minimax`) + `24-ch` conditioning + `01 RESULTS` Gallery.
+- [`workflows/face_builder_only.json`](workflows/face_builder_only.json) — Focused **Face Builder + `01 RESULTS` Gallery** (`Qwen-Image 2.1` multi-reference).
+- [`workflows/character_studio_pipeline.json`](workflows/character_studio_pipeline.json) — Full combined pipeline (Face Builder, Reference Tensor Router, Conditioning & Latent, Body Builder, Character Sheet, and Gallery).
 
 ---
 
