@@ -7,9 +7,10 @@ from PIL import Image
 class CharacterStudioFaceRefiner:
     """
     2nd-pass high-resolution head/face/hair refiner for full-body Character Studio renders.
-    Locks exact face identity, eyes, brows, nose, lips, freckles/marks, hair color, bangs,
-    and loose hair drape directly from the reference face at close-up resolution — while
-    keeping the ControlNet-sculpted body proportions, outfit, and pose 100% untouched.
+    Auto-detects Qwen-Image 2.1 (64-ch, reference_latents) vs MiniMax-H3-Image (24-ch, minimax_refs).
+    Locks exact face identity, eyes, brows, nose, lips, skin tone, complexion, hair color,
+    and hairstyle directly from the reference face at close-up resolution — while keeping the
+    body proportions, outfit, and pose 100% untouched.
     """
 
     @classmethod
@@ -37,6 +38,17 @@ class CharacterStudioFaceRefiner:
     RETURN_NAMES = ("images",)
     FUNCTION = "refine"
     CATEGORY = "Character Studio"
+
+    @staticmethod
+    def _is_minimax_model(model) -> bool:
+        try:
+            dm = model.get_model_object("diffusion_model")
+            cls_name = type(dm).__name__.lower()
+            if "minimax" in cls_name or "ph3" in cls_name:
+                return True
+        except Exception:
+            pass
+        return False
 
     @staticmethod
     def _resize_tensor_ar(img_t: torch.Tensor, target_res: int):
@@ -89,17 +101,21 @@ class CharacterStudioFaceRefiner:
         import node_helpers
         import nodes as comfy_nodes
 
+        is_minimax = self._is_minimax_model(model)
+        t1 = "<Picture 1>" if is_minimax else "<image1>"
+        t2 = "<Picture 2>" if is_minimax else "<image2>"
+
+        # Strictly neutral prompt — never hallucinate freckles or force matte/dewy finish!
         prompt = (
-            "Edit <image1>: replace only the head, face, and hair with the exact same person from <image2>. "
-            "Copy their exact face, identity, youthful age, eye shape, exact eye color, eyebrows, nose, "
-            "exact natural freckles or unique skin marks if present on <image2>, lips, jawline, "
-            "and exact hair color, texture, bangs, parting, and full loose hairstyle draping naturally over the forehead, neck, and shoulders. "
-            "Keep the exact same head scale, neck position, shoulders, outfit straps, skin tone, matte natural lighting, "
-            "and seamless studio background of <image1>."
+            f"Edit {t1}: replace only the head, face, and hair with the exact same person from {t2}. "
+            f"Copy their exact face, identity, youthful age, eye shape, exact eye color, eyebrows, nose, lips, jawline, "
+            f"exact skin tone, undertone, complexion, surface finish, and natural skin texture exactly as seen in {t2} without adding or removing anything, "
+            f"and exact hair color, hair texture, bangs, parting, and full loose hairstyle draping naturally over the forehead, neck, and shoulders. "
+            f"Keep the exact same head scale, neck position, shoulders, outfit straps, balanced lighting, and seamless studio background of {t1}."
         )
         neg_prompt = (
             "tied hair, bun, ponytail, slicked back hair, wrong hair color, different face, "
-            "altered facial features, plastic skin, blurry, visible seam, harsh lighting"
+            "altered facial features, altered skin tone, plastic skin, blurry, visible seam"
         )
 
         face_s, face_rgb = self._resize_tensor_ar(face_ref, resolution)
@@ -123,17 +139,28 @@ class CharacterStudioFaceRefiner:
             crop_s, crop_rgb = self._resize_tensor_ar(crop_t, resolution)
             crop_lat = vae.encode(crop_s)
 
-            # Exact native TextEncodeQwenImage21 path: keep_vision=False with reference_latents
-            pos_tok = clip.tokenize(prompt, images=[crop_rgb, face_rgb], keep_vision=False, prevent_empty_text=True)
-            neg_tok = clip.tokenize(neg_prompt, images=[crop_rgb, face_rgb], keep_vision=False, prevent_empty_text=True)
-            pos = clip.encode_from_tokens_scheduled(pos_tok)
-            neg = clip.encode_from_tokens_scheduled(neg_tok)
-            pos = node_helpers.conditioning_set_values(pos, {"reference_latents": [crop_lat, face_lat]}, append=True)
-            neg = node_helpers.conditioning_set_values(neg, {"reference_latents": [crop_lat, face_lat]}, append=True)
-
             lh = max(4, crop_s.shape[1] // 16)
             lw = max(4, crop_s.shape[2] // 16)
-            empty_lat = torch.zeros((1, 64, lh, lw), device=comfy.model_management.intermediate_device())
+
+            if is_minimax:
+                pos_tok = clip.tokenize(prompt, images=[crop_rgb, face_rgb], picture_label="Picture %d: ")
+                pos = clip.encode_from_tokens_scheduled(pos_tok)
+                mm_refs = [
+                    {"kind": "image", "latent_h": crop_lat.shape[-2], "latent_w": crop_lat.shape[-1], "latent": crop_lat},
+                    {"kind": "image", "latent_h": face_lat.shape[-2], "latent_w": face_lat.shape[-1], "latent": face_lat},
+                ]
+                pos = node_helpers.conditioning_set_values(pos, {"minimax_refs": mm_refs})
+                neg = [[torch.zeros_like(t[0]), {k: v for k, v in t[1].items() if k != "pooled_output"}] for t in pos]
+                empty_lat = torch.zeros((1, 24, 1, lh, lw), device=comfy.model_management.intermediate_device())
+            else:
+                # Exact native TextEncodeQwenImage21 path: keep_vision=False with reference_latents
+                pos_tok = clip.tokenize(prompt, images=[crop_rgb, face_rgb], keep_vision=False, prevent_empty_text=True)
+                neg_tok = clip.tokenize(neg_prompt, images=[crop_rgb, face_rgb], keep_vision=False, prevent_empty_text=True)
+                pos = clip.encode_from_tokens_scheduled(pos_tok)
+                neg = clip.encode_from_tokens_scheduled(neg_tok)
+                pos = node_helpers.conditioning_set_values(pos, {"reference_latents": [crop_lat, face_lat]}, append=True)
+                neg = node_helpers.conditioning_set_values(neg, {"reference_latents": [crop_lat, face_lat]}, append=True)
+                empty_lat = torch.zeros((1, 64, lh, lw), device=comfy.model_management.intermediate_device())
 
             (sampled,) = comfy_nodes.common_ksampler(
                 model,

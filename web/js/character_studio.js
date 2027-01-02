@@ -66,7 +66,7 @@ const MODEL_PRESETS = {
     controlNetStrength: 0.0,
     controlNetStart: 0.0,
     controlNetEnd: 0.0,
-    faceRefinerEnabled: false,
+    faceRefinerEnabled: true,
   },
   "MiniMax H3 Q2_K (Local)": {
     unet: "MiniMax-H3-Image-Pruned-Q2_K.gguf",
@@ -138,7 +138,7 @@ const MODEL_PRESETS = {
     controlNetStrength: 0.0,
     controlNetStart: 0.0,
     controlNetEnd: 0.0,
-    faceRefinerEnabled: false,
+    faceRefinerEnabled: true,
   },
   "FLUX.1 Kontext": {
     unet: null,

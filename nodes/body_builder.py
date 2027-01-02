@@ -351,17 +351,17 @@ class CharacterStudioBodyBuilder:
             if ref_count > 0:
                 parts.append(
                     f"use the exact same {subject_word} from {ref_token}: preserve {possessive} exact face, identity, youthful age, "
-                    f"eye shape and exact eye color, eyebrows, nose, exact natural freckles or beauty marks if present on {ref_token}, "
-                    f"full lips, soft jawline, exact hair color, hair texture, bangs, parting, and full loose hair length draping freely over {possessive} forehead, neck, and shoulders, "
-                    f"and the exact skin tone, brightness, undertone, and soft matte natural skin texture of {ref_token} uniformly matched from face through neck, chest, arms, torso, and legs — "
-                    f"matte dry skin with zero oiliness, zero gloss, zero sweat sheen, zero tanning, zero bronzing, zero orange cast, "
-                    f"do NOT tie {possessive} hair back or up, do NOT darken or lighten {possessive} hair or skin, do NOT remove {possessive} freckles or unique facial marks, "
+                    f"eye shape and exact eye color, eyebrows, nose, lips, cheekbones, jawline, "
+                    f"exact hair color, hair texture, bangs, parting, and full loose hair length draping naturally over {possessive} forehead, neck, and shoulders, "
+                    f"and the exact skin tone, brightness, undertone, complexion, surface finish, and natural skin texture of {ref_token} — "
+                    f"copying every natural detail or smooth clear skin exactly as seen in {ref_token} without adding or removing anything — "
+                    f"seamlessly and uniformly matched from face through neck, chest, arms, torso, and legs, "
                     f"and do NOT copy the close-up portrait framing or crop of {ref_token}"
                 )
             if has_shape_ref and model_preset == "Qwen-Image 2.1 (Local)":
                 parts.append(
                     f"follow the torso, bust, waist, hip, and leg proportions of the ControlNet depth guide, "
-                    f"while keeping the exact face, matte skin tone, freckles, hair color, bangs, and full loose hairstyle from {ref_token}, and the requested outfit"
+                    f"while keeping the exact face, skin tone, complexion, hair color, and full hairstyle from {ref_token}, and the requested outfit"
                 )
             if extreme_clauses:
                 parts.append("IMPORTANT body shape: " + "; ".join(extreme_clauses))
@@ -375,7 +375,7 @@ class CharacterStudioBodyBuilder:
                 parts.append(clean_notes)
             parts.append(
                 f"clean seamless light-grey cyclorama studio background and floor, arms relaxed naturally at {possessive} sides, "
-                "natural human anatomy, soft flat overcast-style diffused lighting matching the exact cool-neutral skin color and matte texture of the reference face with no harsh specular highlights, "
+                f"natural human anatomy, soft balanced diffused studio lighting faithfully preserving the exact skin color, undertone, and natural surface finish of {ref_token}, "
                 "sharp focus head to bare feet, 35mm full-body studio photograph"
             )
 
