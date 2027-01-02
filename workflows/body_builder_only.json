@@ -866,7 +866,7 @@
   ],
   "groups": [
     {
-      "title": "Body Builder (04 BODY Silhouette) & 01 RESULTS Gallery \u2014 v0.6.2",
+      "title": "Body Builder (04 BODY Silhouette) & 01 RESULTS Gallery \u2014 v0.6.3",
       "bounding": [
         20,
         20,
@@ -890,7 +890,7 @@
   ],
   "config": {},
   "extra": {
-    "cs_version": "0.6.2"
+    "cs_version": "0.6.3"
   },
   "version": 0.4
 }

@@ -2,7 +2,7 @@ import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { HM08Viewport } from "./hm08_renderer.js";
 
-const CS_UI_VERSION = "0.6.2";
+const CS_UI_VERSION = "0.6.3";
 let _csServerVersionPromise = null;
 function fetchServerVersion() {
   if (!_csServerVersionPromise) {

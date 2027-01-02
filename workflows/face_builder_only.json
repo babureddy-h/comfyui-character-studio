@@ -639,7 +639,7 @@
   ],
   "groups": [
     {
-      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference) \u2014 v0.6.2",
+      "title": "Face Builder & 01 RESULTS Gallery (Qwen-Image 2.1 Multi-Reference) \u2014 v0.6.3",
       "bounding": [
         20,
         20,
@@ -663,7 +663,7 @@
   ],
   "config": {},
   "extra": {
-    "cs_version": "0.6.2"
+    "cs_version": "0.6.3"
   },
   "version": 0.4
 }

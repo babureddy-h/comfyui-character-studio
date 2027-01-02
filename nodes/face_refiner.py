@@ -176,9 +176,26 @@ class CharacterStudioFaceRefiner:
             )
 
             try:
-                decoded = vae.decode_tiled(sampled["samples"], tile_x=512, tile_y=512, overlap=64)
+                comp = vae.spacial_compression_decode()
+                t_comp = vae.temporal_compression_decode()
+                t_sz = max(2, 64 // t_comp) if t_comp is not None else None
+                t_ov = max(1, min(t_sz // 2, 8 // t_comp)) if (t_comp is not None and t_sz is not None) else None
+                decoded = vae.decode_tiled(
+                    sampled["samples"],
+                    tile_x=max(8, 512 // comp),
+                    tile_y=max(8, 512 // comp),
+                    overlap=max(2, 64 // comp),
+                    tile_t=t_sz,
+                    overlap_t=t_ov,
+                )
             except Exception:
                 decoded = vae.decode(sampled["samples"])
+
+            # Video/3D VAEs (including MiniMaxH3ImageVAE) return 5D [B, T, H, W, C]
+            if decoded.ndim == 5:
+                decoded = decoded.reshape(-1, decoded.shape[-3], decoded.shape[-2], decoded.shape[-1])
+            elif decoded.ndim == 3:
+                decoded = decoded.unsqueeze(0)
 
             patch_arr = np.clip(decoded[0, :, :, :3].detach().cpu().numpy() * 255.0, 0, 255).astype(np.uint8)
             patch_pil = Image.fromarray(patch_arr, mode="RGB")

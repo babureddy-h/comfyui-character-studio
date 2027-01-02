@@ -575,7 +575,7 @@
   ],
   "groups": [
     {
-      "title": "1. Face Builder (Upload images directly in the 01 REFERENCES cards) \u2014 v0.6.2",
+      "title": "1. Face Builder (Upload images directly in the 01 REFERENCES cards) \u2014 v0.6.3",
       "bounding": [
         40,
         20,
@@ -599,7 +599,7 @@
   ],
   "config": {},
   "extra": {
-    "cs_version": "0.6.2"
+    "cs_version": "0.6.3"
   },
   "version": 0.4
 }
